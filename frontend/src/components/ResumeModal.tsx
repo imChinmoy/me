@@ -41,15 +41,15 @@ export function ResumeModal({
       onClick={onClose}
     >
       <div
-        className="brutal-centerpiece flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden"
+        className="brutal-modal flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Header (Secondary Lime accent matching strict palette) */}
         <div
           className="flex flex-wrap items-center justify-between gap-3 border-b-[3px] px-4 py-3 sm:px-5"
           style={{
-            backgroundColor: 'var(--accent-marigold)',
-            color: 'var(--accent-marigold-ink)',
+            backgroundColor: 'var(--accent-secondary)',
+            color: 'var(--accent-secondary-ink)',
             borderColor: 'var(--border-ink)',
           }}
         >
@@ -59,7 +59,9 @@ export function ResumeModal({
               <h2 id="resume-modal-title" className="truncate text-sm font-bold sm:text-base">
                 {active.title}
               </h2>
-              <p className="truncate font-mono text-[11px] opacity-85">{active.filename}</p>
+              <p className="truncate font-mono text-xs" style={{ color: '#262622' }}>
+                {active.filename}
+              </p>
             </div>
           </div>
 
@@ -67,9 +69,9 @@ export function ResumeModal({
             <a
               href={active.url}
               download={active.filename}
-              className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-2.5 py-1 font-mono text-[11px] font-semibold"
+              className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-3 py-1.5 font-mono text-xs font-semibold"
               style={{
-                backgroundColor: '#FFFDF6',
+                backgroundColor: '#FFFDF7',
                 color: '#141413',
                 borderColor: '#141413',
               }}
@@ -82,10 +84,10 @@ export function ResumeModal({
               href={active.url}
               target="_blank"
               rel="noreferrer"
-              className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-2.5 py-1 font-mono text-[11px] font-semibold"
+              className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-3 py-1.5 font-mono text-xs font-semibold"
               style={{
                 backgroundColor: '#141413',
-                color: '#FFD23F',
+                color: '#C8F135',
                 borderColor: '#141413',
               }}
             >
@@ -97,9 +99,9 @@ export function ResumeModal({
               type="button"
               onClick={onClose}
               aria-label="Close resume viewer"
-              className="brutal-focus inline-flex cursor-pointer items-center justify-center rounded-[4px] border-2 p-1.5"
+              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
               style={{
-                backgroundColor: '#FFFDF6',
+                backgroundColor: '#FFFDF7',
                 color: '#141413',
                 borderColor: '#141413',
               }}
@@ -127,8 +129,8 @@ export function ResumeModal({
                   onClick={() => onSelectResume(doc.id)}
                   className="brutal-focus cursor-pointer rounded-[4px] border-2 px-3 py-1 font-mono text-xs font-semibold transition-colors"
                   style={{
-                    backgroundColor: selected ? 'var(--accent-lime)' : 'var(--bg-surface)',
-                    color: selected ? 'var(--accent-lime-ink)' : 'var(--text-primary)',
+                    backgroundColor: selected ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                    color: selected ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
                     borderColor: 'var(--border-ink)',
                   }}
                 >
@@ -137,7 +139,7 @@ export function ResumeModal({
               );
             })}
           </div>
-          <span className="hidden font-mono text-[11px] md:inline" style={{ color: 'var(--text-muted)' }}>
+          <span className="hidden font-mono text-xs md:inline" style={{ color: 'var(--text-secondary)' }}>
             {active.subtitle}
           </span>
         </div>

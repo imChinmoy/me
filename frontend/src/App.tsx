@@ -4,6 +4,7 @@ import { ContributionGrid } from './components/ContributionGrid';
 import { OverviewSections } from './components/OverviewSections';
 import { ProfileSidebar } from './components/ProfileSidebar';
 import { ResumeModal } from './components/ResumeModal';
+import { StickyHireBar } from './components/StickyHireBar';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { PROFILE, type ResumeDocument } from './data/profile';
 
@@ -57,13 +58,13 @@ export default function App() {
         onJumpToBot={jumpToBot}
       />
 
-      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[296px_minmax(0,1fr)] lg:gap-7">
+      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
           {/* Left GitHub-style Profile Rail */}
           <ProfileSidebar onOpenResume={setActiveResumeId} />
 
-          {/* Right Column: Minimal Index -> Centerpiece AskMyBot -> Live GitHub Heatmap */}
-          <div className="flex min-w-0 flex-col gap-6">
+          {/* Right Column: Hero Projects -> Experience Timeline -> AskMyBot -> GitHub Heatmap */}
+          <div className="flex min-w-0 flex-col gap-7">
             <OverviewSections onAskAbout={askAbout} />
 
             <AskMyBot
@@ -79,27 +80,29 @@ export default function App() {
       </main>
 
       <footer
-        className="mt-10 border-t-2"
+        className="mt-12 border-t-2 pb-20 sm:pb-6"
         style={{
           backgroundColor: 'var(--bg-header)',
           borderColor: 'var(--border-ink)',
         }}
       >
         <div
-          className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-4 font-mono text-xs sm:px-6 lg:px-8"
+          className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-5 font-mono text-xs sm:px-6 lg:px-8"
           style={{ color: 'var(--text-muted)' }}
         >
           <span>
             {PROFILE.name} · @{PROFILE.handle}
           </span>
           <span>
-            Heatmap auto-synced via GitHub Actions · Phase 2 FastAPI RAG in{' '}
+            GitHub heatmap synced daily via Actions · FastAPI RAG backend in{' '}
             <code className="font-semibold" style={{ color: 'var(--text-primary)' }}>
               askmybot/
             </code>
           </span>
         </div>
       </footer>
+
+      <StickyHireBar onOpenResume={setActiveResumeId} />
 
       <ResumeModal
         activeResumeId={activeResumeId}

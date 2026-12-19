@@ -71,7 +71,7 @@ export function ContributionGrid() {
   return (
     <section
       id="github-activity"
-      className="brutal-card-dark-pop p-4 sm:p-5"
+      className="brutal-card-quiet p-4 sm:p-5"
       aria-labelledby="github-heatmap-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,7 +79,7 @@ export function ContributionGrid() {
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="github-heatmap-heading"
-              className="text-sm font-bold"
+              className="text-[15px] font-bold"
               style={{ color: 'var(--text-primary)' }}
             >
               GitHub activity
@@ -88,7 +88,7 @@ export function ContributionGrid() {
               href={githubData.profileUrl}
               target="_blank"
               rel="noreferrer"
-              className="brutal-focus inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] hover:underline"
+              className="brutal-focus inline-flex items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs hover:underline"
               style={{
                 backgroundColor: 'var(--bg-inset)',
                 borderColor: 'var(--border-subtle)',
@@ -96,7 +96,7 @@ export function ContributionGrid() {
               }}
             >
               <span>@{githubData.username}</span>
-              <ExternalLink className="h-2.5 w-2.5" strokeWidth={2} />
+              <ExternalLink className="h-3 w-3" strokeWidth={2} />
             </a>
           </div>
           <p className="mt-1 font-mono text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
@@ -108,16 +108,16 @@ export function ContributionGrid() {
 
         <div className="flex flex-wrap items-center gap-3">
           <span
-            className="inline-flex items-center gap-1 font-mono text-[10px]"
+            className="inline-flex items-center gap-1 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
             title="Updated daily via .github/workflows/sync-github.yml"
           >
-            <RefreshCw className="h-2.5 w-2.5" strokeWidth={2} />
+            <RefreshCw className="h-3 w-3" strokeWidth={2} />
             <span>CI synced · {syncedLabel}</span>
           </span>
 
           <div
-            className="flex items-center gap-1 font-mono text-[10px]"
+            className="flex items-center gap-1 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
           >
             <span>Less</span>
@@ -129,6 +129,7 @@ export function ContributionGrid() {
                   backgroundColor: levelColorVar(lvl),
                   borderColor: 'var(--border-subtle)',
                 }}
+                aria-hidden="true"
               />
             ))}
             <span>More</span>
@@ -139,11 +140,11 @@ export function ContributionGrid() {
       <div className="custom-scroll mt-3.5 overflow-x-auto pb-1">
         <div className="inline-block min-w-max">
           {/* Month axis */}
-          <div className="mb-1 grid grid-flow-col gap-[3px]">
+          <div className="mb-1.5 grid grid-flow-col gap-[3px]">
             {monthLabels.map((label, idx) => (
               <span
                 key={idx}
-                className="w-[11px] font-mono text-[9px] leading-none"
+                className="w-[11px] font-mono text-xs leading-none"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {label}
