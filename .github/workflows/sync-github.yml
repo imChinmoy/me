@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: sync-github-contributions
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -21,20 +25,35 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Fetch latest GitHub heatmap & stats for imChinmoy
+      - name: Sync, commit & push contribution snapshot
         env:
           GITHUB_USERNAME: imChinmoy
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/sync-github.mjs
-
-      - name: Commit & push updated contribution snapshot
         run: |
-          if git diff --quiet frontend/src/data/github-data.json; then
-            echo "No contribution changes detected."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add frontend/src/data/github-data.json
-          git commit -m "chore(github): sync contribution heatmap for imChinmoy"
-          git push
+
+          for attempt in 1 2 3; do
+            node scripts/sync-github.mjs
+
+            if git diff --quiet frontend/src/data/github-data.json; then
+              echo "No contribution changes detected."
+              exit 0
+            fi
+
+            git add frontend/src/data/github-data.json
+            git commit -m "chore(github): sync contribution heatmap for imChinmoy"
+
+            if git push origin HEAD:main; then
+              echo "Synced and pushed on attempt $attempt."
+              exit 0
+            fi
+
+            echo "Push rejected on attempt $attempt — fetching latest main and retrying..."
+            git fetch origin main
+            git reset --hard origin/main
+            sleep 2
+          done
+
+          echo "Failed to push after 3 attempts."
+          exit 1
