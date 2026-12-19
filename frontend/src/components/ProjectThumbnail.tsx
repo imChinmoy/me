@@ -30,9 +30,9 @@ export function ProjectThumbnail({ projectId }: ProjectThumbnailProps) {
           <line x1="102" y1="58" x2="136" y2="58" stroke="var(--thumb-line)" strokeWidth="2" />
           <polygon points="136,53 145,58 136,63" fill="var(--thumb-line)" />
           {/* API Gateway (Primary accent) */}
-          <rect x="145" y="26" width="90" height="64" rx="4" fill="var(--accent-primary)" stroke="var(--thumb-line)" strokeWidth="2" />
-          <text x="190" y="50" textAnchor="middle" fill="var(--accent-primary-ink)" fontFamily="var(--font-mono)" fontSize="11" fontWeight="700">API Gateway</text>
-          <text x="190" y="66" textAnchor="middle" fill="var(--accent-primary-ink)" fontFamily="var(--font-mono)" fontSize="9">JWT · RBAC</text>
+          <rect x="145" y="22" width="90" height="72" rx="4" fill="var(--accent-primary)" stroke="var(--thumb-line)" strokeWidth="2" />
+          <text x="190" y="47" textAnchor="middle" fill="var(--accent-primary-ink)" fontFamily="var(--font-mono)" fontSize="11" fontWeight="700">API Gateway</text>
+          <text x="190" y="64" textAnchor="middle" fill="var(--accent-primary-ink)" fontFamily="var(--font-mono)" fontSize="9">JWT · RBAC</text>
           <text x="190" y="79" textAnchor="middle" fill="var(--accent-primary-ink)" fontFamily="var(--font-mono)" fontSize="9">Idempotent</text>
           {/* Arrow */}
           <line x1="235" y1="58" x2="263" y2="58" stroke="var(--thumb-line)" strokeWidth="2" />

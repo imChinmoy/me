@@ -80,7 +80,7 @@ export default function App() {
       </main>
 
       <footer
-        className="mt-12 border-t-2 pb-20 sm:pb-6"
+        className="mt-12 border-t-2 pb-24"
         style={{
           backgroundColor: 'var(--bg-header)',
           borderColor: 'var(--border-ink)',

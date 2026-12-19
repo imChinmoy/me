@@ -24,7 +24,7 @@ export function TopBar({
         borderColor: 'var(--border-ink)',
       }}
     >
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         {/* Repo-style brand breadcrumb */}
         <a
           href="#top"
@@ -32,10 +32,10 @@ export function TopBar({
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="brutal-focus flex items-center gap-2.5 whitespace-nowrap rounded-sm"
+          className="brutal-focus flex min-w-0 items-center gap-2 whitespace-nowrap rounded-sm sm:gap-2.5"
         >
           <span
-            className="flex h-8 w-8 items-center justify-center rounded-[5px] border-2"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
             style={{
               backgroundColor: 'var(--accent-primary)',
               borderColor: 'var(--border-ink)',
@@ -45,9 +45,11 @@ export function TopBar({
           >
             <Terminal className="h-4 w-4" strokeWidth={2.2} />
           </span>
-          <span className="font-mono text-sm font-semibold tracking-tight">
-            <span style={{ color: 'var(--text-muted)' }}>{PROFILE.handle}</span>
-            <span className="mx-1.5" style={{ color: 'var(--text-muted)' }}>
+          <span className="truncate font-mono text-sm font-semibold tracking-tight">
+            <span className="hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
+              {PROFILE.handle}
+            </span>
+            <span className="mx-1.5 hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
               /
             </span>
             <span style={{ color: 'var(--text-primary)' }}>portfolio</span>
@@ -66,11 +68,11 @@ export function TopBar({
         </a>
 
         {/* Controls with clear Primary / Secondary / Utility hierarchy */}
-        <nav className="flex items-center gap-2.5 sm:gap-3" aria-label="Primary actions">
+        <nav className="flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Primary actions">
           <button
             type="button"
             onClick={() => onOpenResume('fullstack')}
-            className="brutal-btn brutal-btn-primary brutal-focus px-3.5 py-2"
+            className="brutal-btn brutal-btn-primary brutal-focus px-3 py-2 sm:px-3.5"
           >
             <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
             <span>Resumes</span>

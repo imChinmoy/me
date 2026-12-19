@@ -811,8 +811,8 @@ export function AskMyBot({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about projects, internship, skills, or contact…"
-                className="brutal-focus block h-12 w-full resize-none rounded-[5px] border-2 px-3.5 py-2.5 text-sm leading-6 placeholder:opacity-80"
+                placeholder="Ask about projects or roles…"
+                className="brutal-focus block h-12 w-full resize-none overflow-hidden whitespace-nowrap rounded-[5px] border-2 px-3.5 py-2.5 text-[13px] leading-6 placeholder:opacity-80 sm:text-sm"
                 style={{
                   backgroundColor: 'var(--bg-inset)',
                   borderColor: 'var(--border-ink)',
