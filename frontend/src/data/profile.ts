@@ -15,17 +15,19 @@ export interface ExperienceRecord {
   company: string;
   shortLabel: string;
   period: string;
+  achievement: string;
   stack: string[];
   details: string[];
   prompt: string;
 }
 
 export interface ProjectRecord {
-  id: string;
+  id: 'kairos' | 'orderup' | 'ixia' | 'irys';
   name: string;
   tag: string;
+  metric: string;
+  oneLiner: string;
   language: string;
-  languageColor: string;
   repoUrl: string;
   details: string[];
   stack: string[];
@@ -73,11 +75,11 @@ export const PROFILE = {
     location: 'Ghaziabad, UP',
     graduation: 'Expected May 2028',
   },
-  avatarUrl: '/avatar.jpg',
+  avatarUrl: '/avatar.webp',
   shortBio:
     'Software engineer shipping REST APIs, full-stack web apps, Flutter/Android apps, and terminal AI tooling.',
-  headline: 'Ask my bot about the work',
-  subline: '2 production apps · 4 flagship projects · B.Tech CS @ AKGEC ’28. Details live in AskMyBot below.',
+  headline: 'Selected engineering work',
+  subline: '2 production apps · 4 shipped projects · B.Tech CS @ AKGEC ’28.',
   stats: [
     { label: 'Public repos', value: String(githubData.publicRepos) },
     { label: 'Year contrib.', value: String(githubData.totalLastYear) },
@@ -93,6 +95,8 @@ export const EXPERIENCE: ExperienceRecord[] = [
     company: 'Nirvighna Services Pvt. Ltd.',
     shortLabel: 'Nirvighna Services',
     period: 'Mar 2026 – Jul 2026',
+    achievement:
+      'Integrated 60+ REST endpoints, SSE/FCM real-time channels, and idempotent Razorpay payments across 2 production apps.',
     stack: ['Flutter', 'Dart', 'Riverpod', 'REST APIs', 'SSE', 'FCM', 'Razorpay', 'Firebase'],
     details: [
       'Integrated 60+ REST API endpoints across 2 production apps (KaamDhanda and KaamDhanda Partner), covering Blogger and FieldBoy service workflows with loading, error, and data states.',
@@ -108,6 +112,8 @@ export const EXPERIENCE: ExperienceRecord[] = [
     company: 'Blockchain Research Lab, AKGEC',
     shortLabel: 'Blockchain Lab, AKGEC',
     period: 'Sep 2025 – Present',
+    achievement:
+      'Shipped 3 lab apps (including BRL NEXUS), a biometric/QR attendance module, and led BLOCKVERSE Hackathon workflows.',
     stack: ['Flutter', 'Node.js', 'Riverpod', 'RBAC', 'QR & Biometrics'],
     details: [
       'Created 3 applications for the lab: BRL NEXUS, the lab web portal, and an event portal using Flutter, Node.js, and Riverpod.',
@@ -123,10 +129,12 @@ export const PROJECTS: ProjectRecord[] = [
     id: 'kairos',
     name: 'Kairos',
     tag: 'SIH 2026 · NTRO',
+    metric: '28 REST APIs · 17 tests',
+    oneLiner:
+      'Offline-first oil spill field platform with idempotent sync queue, JWT/RBAC gateway, and Hive replay.',
     language: 'TypeScript',
-    languageColor: '#2B5CFF',
     repoUrl: repoLinks.kairos?.url || 'https://github.com/imChinmoy/Kairos',
-    stack: ['Node.js', 'Express', 'TypeScript', 'MongoDB', 'Flutter', 'Hive', 'Jest', 'Swagger'],
+    stack: ['Node.js', 'TypeScript', 'MongoDB', 'Flutter', 'Hive'],
     details: [
       'Field intelligence platform for oil spill detection (SIH 2026, NTRO) spanning a TypeScript API gateway and an 8-module offline-first Flutter client.',
       'Backend: 28 REST endpoints, JWT access/refresh tokens, 3 middleware layers (auth, RBAC, rate limiting), Zod validation, audit logging, 9 Mongoose collections, and idempotency keys for offline sync.',
@@ -139,10 +147,12 @@ export const PROJECTS: ProjectRecord[] = [
     id: 'orderup',
     name: 'OrderUp',
     tag: 'Payments · Real-time',
+    metric: '11 modules · 25 APIs',
+    oneLiner:
+      'Campus canteen app with server-verified Razorpay checkout, live Socket.IO order tracking, and QR pickup.',
     language: 'Dart',
-    languageColor: '#00B4AB',
     repoUrl: repoLinks.orderup?.url || 'https://github.com/imChinmoy/OrderUp',
-    stack: ['Flutter', 'Riverpod', 'GoRouter', 'Hive', 'Node.js', 'MongoDB', 'Socket.IO', 'Razorpay'],
+    stack: ['Flutter', 'Riverpod', 'Node.js', 'Socket.IO', 'Razorpay'],
     details: [
       'Canteen management app with 25 REST endpoints (Node.js, Express, MongoDB) and an 11-module, 115-Dart-file Flutter client for student and admin roles.',
       'Clean architecture (data, domain, presentation) with Riverpod, GoRouter, Hive persistence, geolocator, and QR verification (qr_flutter & mobile_scanner).',
@@ -154,10 +164,12 @@ export const PROJECTS: ProjectRecord[] = [
     id: 'ixia',
     name: 'Ixia',
     tag: 'Terminal AI Agent',
+    metric: '12 packages · 40 tests',
+    oneLiner:
+      'Provider-agnostic terminal coding agent streaming from Groq with tool schemas and secret filtering.',
     language: 'TypeScript',
-    languageColor: '#2B5CFF',
     repoUrl: repoLinks.ixia?.url || 'https://github.com/imChinmoy/Ixia',
-    stack: ['TypeScript', 'Node.js', 'pnpm monorepo', 'Groq', 'Vitest'],
+    stack: ['TypeScript', 'Node.js', 'pnpm', 'Groq', 'Vitest'],
     details: [
       'AI coding agent for the terminal architected as a 12-package pnpm monorepo (agent, planner, LLM, tools, context, verification).',
       'Provider-agnostic LLM layer streaming from Groq with a schema-validated tool registry.',
@@ -170,10 +182,12 @@ export const PROJECTS: ProjectRecord[] = [
     id: 'irys',
     name: 'Irys',
     tag: 'Offline BLE · Android',
+    metric: '98 Kotlin files · 35 tests',
+    oneLiner:
+      'Native Android offline emergency messenger using Bluetooth Low Energy GATT, Room TTL, and MVVM.',
     language: 'Kotlin',
-    languageColor: '#7F52FF',
     repoUrl: repoLinks.irys?.url || 'https://github.com/imChinmoy/Irys',
-    stack: ['Kotlin', 'Jetpack Compose', 'MVVM', 'Hilt', 'Room', 'BLE'],
+    stack: ['Kotlin', 'Compose', 'Hilt', 'Room', 'BLE'],
     details: [
       'Native Android offline emergency messaging app over Bluetooth Low Energy with a 4-characteristic GATT service.',
       '98 Kotlin files across 9 feature modules using Jetpack Compose, MVVM, Hilt DI, and Room local persistence.',
