@@ -1,29 +1,29 @@
 {
   "username": "imChinmoy",
-  "syncedAt": "2026-12-19T17:28:43.619Z",
+  "syncedAt": "2026-12-19T19:50:39.861Z",
   "profileUrl": "https://github.com/imChinmoy",
-  "publicRepos": 30,
+  "publicRepos": 31,
   "followers": 3,
-  "totalLastYear": 246,
-  "currentStreak": 0,
+  "totalLastYear": 248,
+  "currentStreak": 1,
   "longestStreak": 7,
   "languages": [
     {
       "name": "Dart",
       "repos": 7,
-      "percent": 36,
+      "percent": 33,
       "color": "#00B4AB"
     },
     {
       "name": "JavaScript",
       "repos": 6,
-      "percent": 26,
+      "percent": 25,
       "color": "#FFD23F"
     },
     {
       "name": "TypeScript",
-      "repos": 4,
-      "percent": 17,
+      "repos": 5,
+      "percent": 21,
       "color": "#2B5CFF"
     },
     {
@@ -40,6 +40,11 @@
     }
   ],
   "repoLinks": {
+    "me": {
+      "url": "https://github.com/imChinmoy/me",
+      "stars": 0,
+      "forks": 0
+    },
     "kamish": {
       "url": "https://github.com/imChinmoy/Kamish",
       "stars": 0,
@@ -2024,8 +2029,8 @@
     },
     {
       "date": "2026-12-15",
-      "count": 0,
-      "level": 0
+      "count": 1,
+      "level": 1
     },
     {
       "date": "2026-12-16",
@@ -2044,8 +2049,8 @@
     },
     {
       "date": "2026-12-19",
-      "count": 0,
-      "level": 0
+      "count": 1,
+      "level": 1
     }
   ]
 }
