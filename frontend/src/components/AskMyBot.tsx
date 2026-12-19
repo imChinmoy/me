@@ -16,6 +16,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -134,9 +135,15 @@ function ProgressiveBotMessage({
   const [visibleChars, setVisibleChars] = useState(() =>
     animate && !prefersReducedMotion() ? 0 : content.length
   );
+  const onDoneRef = useRef(onDone);
+  const finishedRef = useRef(!animate || prefersReducedMotion());
 
   useEffect(() => {
-    if (!animate || prefersReducedMotion()) return;
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    if (!animate || finishedRef.current || prefersReducedMotion()) return;
     let current = 0;
     const step = Math.max(4, Math.ceil(content.length / 28));
     const timer = window.setInterval(() => {
@@ -144,14 +151,17 @@ function ProgressiveBotMessage({
       setVisibleChars(current);
       if (current >= content.length) {
         window.clearInterval(timer);
-        onDone?.();
+        finishedRef.current = true;
+        onDoneRef.current?.();
       }
     }, 18);
     return () => window.clearInterval(timer);
-  }, [animate, content, onDone]);
+  }, [animate, content]);
 
   const shown =
-    !animate || prefersReducedMotion() ? content : content.slice(0, visibleChars);
+    !animate || finishedRef.current || prefersReducedMotion()
+      ? content
+      : content.slice(0, visibleChars);
   return <FormattedMessage content={shown} />;
 }
 
@@ -214,6 +224,11 @@ export function AskMyBot({
 
   const hasConversation = messages.length > 1 || isLoading;
   const botRiveMode = isLoading ? 1 : isTalking ? 2 : 0;
+
+  const handleRevealDone = useCallback(() => {
+    setIsTalking(false);
+    setRevealMsgId(null);
+  }, []);
 
   useGSAP(
     () => {
@@ -603,7 +618,7 @@ export function AskMyBot({
                       <ProgressiveBotMessage
                         content={msg.content}
                         animate={msg.id === revealMsgId}
-                        onDone={() => setIsTalking(false)}
+                        onDone={handleRevealDone}
                       />
                     )}
                   </div>
