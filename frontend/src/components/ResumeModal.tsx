@@ -59,7 +59,7 @@ export function ResumeModal({
               <h2 id="resume-modal-title" className="truncate text-sm font-bold sm:text-base">
                 {active.title}
               </h2>
-              <p className="truncate font-mono text-xs" style={{ color: '#262622' }}>
+              <p className="truncate font-mono text-xs opacity-85">
                 {active.filename}
               </p>
             </div>
@@ -71,9 +71,9 @@ export function ResumeModal({
               download={active.filename}
               className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-3 py-1.5 font-mono text-xs font-semibold"
               style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
             >
               <Download className="h-3.5 w-3.5" strokeWidth={2} />
@@ -86,9 +86,9 @@ export function ResumeModal({
               rel="noreferrer"
               className="brutal-focus inline-flex items-center gap-1.5 rounded-[4px] border-2 px-3 py-1.5 font-mono text-xs font-semibold"
               style={{
-                backgroundColor: '#141413',
-                color: '#C8F135',
-                borderColor: '#141413',
+                backgroundColor: 'var(--text-primary)',
+                color: 'var(--bg-surface)',
+                borderColor: 'var(--border-ink)',
               }}
             >
               <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
@@ -101,9 +101,9 @@ export function ResumeModal({
               aria-label="Close resume viewer"
               className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
               style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
             >
               <X className="h-4 w-4" strokeWidth={2.2} />

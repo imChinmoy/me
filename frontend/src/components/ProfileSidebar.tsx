@@ -6,8 +6,18 @@ import {
   Mail,
   MapPin,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PROFILE, RESUMES, type ResumeDocument } from '../data/profile';
+import {
+  DURATION,
+  EASE,
+  MEDIA,
+  createMotionMatchMedia,
+  gsap,
+  useGSAP,
+} from '../lib/motion';
+import { RiveSlot } from './rive/RiveSlot';
+import type { ThemeMode } from './TopBar';
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -45,10 +55,10 @@ function LinkedInIcon({ className }: { className?: string }) {
 }
 
 interface ProfileSidebarProps {
+  theme: ThemeMode;
   onOpenResume: (id: ResumeDocument['id']) => void;
 }
 
-// Restrained monochrome + primary/secondary/status ramp for repository languages
 const LANG_BAR_PALETTE = [
   'var(--accent-primary)',
   'var(--text-primary)',
@@ -57,8 +67,72 @@ const LANG_BAR_PALETTE = [
   'var(--text-muted)',
 ];
 
-export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
+export function ProfileSidebar({ theme, onOpenResume }: ProfileSidebarProps) {
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const activeAvatarUrl = theme === 'blue' ? '/avatar-blue.webp' : PROFILE.avatarUrl;
+
+  useGSAP(
+    () => {
+      const mm = createMotionMatchMedia();
+
+      // Subtle scroll parallax ONLY on the orange backdrop shape behind the portrait (desktop + motion ok)
+      mm.add(`${MEDIA.desktop} and ${MEDIA.motionOk}`, () => {
+        gsap.to('[data-parallax="avatar-accent"]', {
+          y: -14,
+          x: 6,
+          ease: EASE.linear,
+          scrollTrigger: {
+            trigger: '[data-parallax="avatar-wrap"]',
+            start: 'top top',
+            end: 'bottom+=360 top',
+            scrub: 0.5,
+          },
+        });
+      });
+
+      // Animated stat counters (count up once when scrolled into view)
+      mm.add(MEDIA.motionOk, () => {
+        const nodes = gsap.utils.toArray<HTMLElement>('[data-counter]');
+        nodes.forEach((node) => {
+          const targetVal = Number(node.dataset.counter || '0');
+          if (!Number.isFinite(targetVal) || targetVal <= 0) return;
+          const obj = { val: 0 };
+          gsap.to(obj, {
+            val: targetVal,
+            duration: targetVal > 50 ? DURATION.slow : DURATION.base,
+            ease: EASE.out,
+            scrollTrigger: {
+              trigger: node,
+              start: 'top 92%',
+              once: true,
+            },
+            onUpdate: () => {
+              node.textContent = String(Math.round(obj.val));
+            },
+          });
+        });
+
+        // GitHub languages bar segments grow smoothly via scaleX (GPU transform only)
+        gsap.from('[data-lang-segment]', {
+          scaleX: 0,
+          transformOrigin: 'left center',
+          duration: DURATION.slow,
+          stagger: 0.06,
+          ease: EASE.out,
+          scrollTrigger: {
+            trigger: '[data-lang-bar]',
+            start: 'top 92%',
+            once: true,
+          },
+          clearProps: 'transform',
+        });
+      });
+
+      return () => mm.revert();
+    },
+    { scope: asideRef }
+  );
 
   const handleCopyEmail = async () => {
     try {
@@ -71,20 +145,37 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
   };
 
   return (
-    <aside className="flex flex-col gap-5 lg:sticky lg:top-20 lg:self-start">
+    <aside
+      ref={asideRef}
+      data-intro="sidebar"
+      className="flex flex-col gap-5 lg:sticky lg:top-20 lg:self-start"
+    >
       {/* Identity Card */}
       <div className="brutal-card p-5">
-        <div className="mx-auto w-full max-w-[240px] lg:max-w-none">
+        <div
+          data-parallax="avatar-wrap"
+          className="relative mx-auto w-full max-w-[240px] lg:max-w-none"
+        >
+          {/* Subtle orange backdrop shape for light scroll parallax */}
+          <span
+            data-parallax="avatar-accent"
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-1.5 -top-1.5 h-full w-full rounded-[6px] border-2"
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              borderColor: 'var(--border-ink)',
+            }}
+          />
           <div
-            className="overflow-hidden rounded-[6px] border-2"
+            className="relative overflow-hidden rounded-[6px] border-2"
             style={{
               borderColor: 'var(--border-ink)',
               backgroundColor: 'var(--bg-inset)',
             }}
           >
             <img
-              src={PROFILE.avatarUrl}
-              alt={`Portrait illustration of ${PROFILE.name}`}
+              src={activeAvatarUrl}
+              alt={`Photo of ${PROFILE.name}`}
               width={512}
               height={512}
               className="aspect-square w-full object-cover"
@@ -97,12 +188,22 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
         {/* Clean non-overlapping status placement */}
         <div className="mt-4">
           <span className="brutal-status-pill">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: 'var(--status-dot)' }}
-              aria-hidden="true"
+            <RiveSlot
+              src="/rive/status-badge.riv"
+              artboard="StatusDot"
+              stateMachine="PulseState"
+              inputName="active"
+              inputValue={true}
+              width={10}
+              height={10}
+              fallback={
+                <span
+                  className="status-breathe h-2 w-2 rounded-full"
+                  style={{ backgroundColor: 'var(--status-dot)' }}
+                />
+              }
             />
-            {PROFILE.status}
+            <span>{PROFILE.status}</span>
           </span>
 
           <h1
@@ -144,7 +245,7 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
           </div>
         </div>
 
-        {/* Synced GitHub Stats */}
+        {/* Synced GitHub Stats (animated count-up on reveal) */}
         <div
           className="mt-5 grid grid-cols-3 divide-x-2 rounded-[5px] border-2"
           style={{
@@ -155,6 +256,7 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
           {PROFILE.stats.map((stat) => (
             <div key={stat.label} className="px-1.5 py-2.5 text-center">
               <div
+                data-counter={stat.value}
                 className="font-mono text-[15px] font-semibold tabular-nums"
                 style={{ color: 'var(--text-primary)' }}
               >
@@ -235,7 +337,7 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
         </ul>
       </div>
 
-      {/* Synced Top Languages (harmonized palette) */}
+      {/* Synced Top Languages (animated segments on reveal) */}
       <div className="brutal-card-quiet p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -247,6 +349,7 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
         </div>
 
         <div
+          data-lang-bar
           className="mt-3 flex h-3 w-full overflow-hidden rounded-[3px] border-2"
           style={{ borderColor: 'var(--border-ink)' }}
           role="img"
@@ -255,6 +358,7 @@ export function ProfileSidebar({ onOpenResume }: ProfileSidebarProps) {
           {PROFILE.languages.map((lang, idx) => (
             <div
               key={lang.name}
+              data-lang-segment
               style={{
                 width: `${lang.percent}%`,
                 backgroundColor: LANG_BAR_PALETTE[idx % LANG_BAR_PALETTE.length],

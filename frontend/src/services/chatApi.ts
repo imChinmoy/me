@@ -139,23 +139,10 @@ export function getInitialBotMessage(): ChatMessageRecord {
   return {
     id: 'welcome-msg',
     role: 'assistant',
-    content: [
-      'I’m AskMyBot — I hold the full details intentionally kept off the page.',
-      '',
-      'Ask about Chinmoy’s Nirvighna internship, Blockchain Research Lab work, projects (Kairos, OrderUp, Ixia, Irys), Full-Stack vs Mobile skills, soft skills, education, or contact info.',
-    ].join('\n'),
+    content: "Ask me about Chinmoy's projects, internship, skills, or how to reach him.",
     timestamp: nowTime(),
     mode: 'demo-rag',
     latencyMs: 0,
-    sources: [
-      {
-        id: 'init-resumes',
-        label: 'resumes/fullstack+mobile.pdf',
-        section: 'Profile',
-        snippet: `${PROFILE.name} · ${PROFILE.education.school} (${PROFILE.education.graduation}) · ${PROFILE.stats[0].value} repos · ${PROFILE.stats[1].value} yearly contributions.`,
-        score: 0.98,
-      },
-    ],
   };
 }
 

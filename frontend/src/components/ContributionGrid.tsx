@@ -1,6 +1,7 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import githubData from '../data/github-data.json';
+import { fadeUp, useGSAP } from '../lib/motion';
 
 interface DayCell {
   date: string;
@@ -13,6 +14,15 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 export function ContributionGrid() {
   const [hovered, setHovered] = useState<DayCell | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useGSAP(
+    () => {
+      if (!sectionRef.current) return;
+      fadeUp(sectionRef.current, { y: 24, trigger: sectionRef.current, start: 'top 88%' });
+    },
+    { scope: sectionRef }
+  );
 
   const { columns, monthLabels, syncedLabel } = useMemo(() => {
     const raw = githubData.contributions ?? [];
@@ -70,6 +80,7 @@ export function ContributionGrid() {
 
   return (
     <section
+      ref={sectionRef}
       id="github-activity"
       className="brutal-card-quiet p-4 sm:p-5"
       aria-labelledby="github-heatmap-heading"

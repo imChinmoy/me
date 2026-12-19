@@ -1,23 +1,44 @@
 import { FileText, GitBranch, MessageSquare, Moon, Sun, Terminal } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { PROFILE, type ResumeDocument } from '../data/profile';
+import { magneticHover, pressHover } from '../lib/motion';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark' | 'blue';
 
 interface TopBarProps {
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onSelectTheme: (theme: ThemeMode, originEl?: HTMLElement | null) => void;
   onOpenResume: (id: ResumeDocument['id']) => void;
   onJumpToBot: () => void;
 }
 
+const THEME_OPTIONS: Array<{ id: ThemeMode; label: string; swatch: string }> = [
+  { id: 'light', label: 'Cream theme', swatch: '#f4efe2' },
+  { id: 'dark', label: 'Dark theme', swatch: '#0e1116' },
+  { id: 'blue', label: 'Blue theme', swatch: '#0c203d' },
+];
+
 export function TopBar({
   theme,
-  onToggleTheme,
+  onSelectTheme,
   onOpenResume,
   onJumpToBot,
 }: TopBarProps) {
+  const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const botBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const cleanups = [
+      pressHover(resumeBtnRef.current),
+      magneticHover(resumeBtnRef.current, 0.12),
+      pressHover(botBtnRef.current),
+    ];
+    return () => cleanups.forEach((fn) => fn());
+  }, []);
+
   return (
     <header
+      data-intro="header"
       className="sticky top-0 z-40 border-b-2 transition-colors"
       style={{
         backgroundColor: 'var(--bg-header)',
@@ -67,18 +88,20 @@ export function TopBar({
           </span>
         </a>
 
-        {/* Controls with clear Primary / Secondary / Utility hierarchy */}
+        {/* Controls: Primary / Secondary / Compact 3-theme switcher */}
         <nav className="flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Primary actions">
           <button
+            ref={resumeBtnRef}
             type="button"
             onClick={() => onOpenResume('fullstack')}
-            className="brutal-btn brutal-btn-primary brutal-focus px-3 py-2 sm:px-3.5"
+            className="brutal-btn brutal-btn-primary brutal-focus px-2.5 py-2 sm:px-3.5"
           >
             <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-            <span>Resumes</span>
+            <span className="hidden min-[380px]:inline">Resumes</span>
           </button>
 
           <button
+            ref={botBtnRef}
             type="button"
             onClick={onJumpToBot}
             className="brutal-btn brutal-btn-neutral brutal-focus hidden px-3.5 py-2 sm:inline-flex"
@@ -87,24 +110,50 @@ export function TopBar({
             <span>AskMyBot</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'cream light'} theme`}
-            title={`Switch to ${theme === 'light' ? 'dark' : 'cream light'} theme`}
-            className="brutal-focus inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[5px] border-2 transition-colors hover:opacity-85"
+          {/* Multi-theme switcher: Cream / Dark / Blue */}
+          <div
+            className="inline-flex items-center gap-1 rounded-[5px] border-2 p-1"
             style={{
               backgroundColor: 'var(--bg-inset)',
               borderColor: 'var(--border-ink)',
-              color: 'var(--text-primary)',
             }}
+            role="group"
+            aria-label="Color theme"
           >
-            {theme === 'light' ? (
-              <Moon className="h-4 w-4" strokeWidth={2} />
-            ) : (
-              <Sun className="h-4 w-4" strokeWidth={2} />
-            )}
-          </button>
+            {THEME_OPTIONS.map((opt) => {
+              const active = theme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={(e) => onSelectTheme(opt.id, e.currentTarget)}
+                  aria-label={opt.label}
+                  aria-pressed={active}
+                  title={opt.label}
+                  className="brutal-focus inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[3px] border-[1.5px] transition-transform hover:scale-105"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-primary)' : opt.swatch,
+                    borderColor: active ? 'var(--border-ink)' : 'var(--border-subtle)',
+                    color: active ? 'var(--accent-primary-ink)' : opt.id === 'light' ? '#141413' : '#f5efe0',
+                  }}
+                >
+                  {opt.id === 'light' ? (
+                    <Sun className="h-3 w-3" strokeWidth={2.4} />
+                  ) : opt.id === 'dark' ? (
+                    <Moon className="h-3 w-3" strokeWidth={2.4} />
+                  ) : (
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{
+                        backgroundColor: active ? '#061428' : '#38bdf8',
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </div>
     </header>

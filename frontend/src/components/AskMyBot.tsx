@@ -2,15 +2,12 @@ import {
   ArrowUpRight,
   Bot,
   Check,
-  Code,
   Copy,
   Database,
-  FileText,
   Maximize2,
   Minimize2,
   RotateCcw,
   Send,
-  SlidersHorizontal,
   Square,
   Terminal,
   User,
@@ -20,10 +17,20 @@ import {
   type KeyboardEvent,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { PROMPT_SUGGESTIONS, type ResumeDocument } from '../data/profile';
+import { type ResumeDocument } from '../data/profile';
+import {
+  DURATION,
+  EASE,
+  Flip,
+  gsap,
+  prefersReducedMotion,
+  staggerIn,
+  useGSAP,
+} from '../lib/motion';
 import {
   API_CONTRACT_EXAMPLE,
   type ChatMessageRecord,
@@ -34,6 +41,7 @@ import {
   getInitialBotMessage,
   sendChatMessage,
 } from '../services/chatApi';
+import { RiveSlot } from './rive/RiveSlot';
 
 interface AskMyBotProps {
   queuedPrompt: { id: number; text: string } | null;
@@ -43,33 +51,19 @@ interface AskMyBotProps {
 }
 
 const DEFAULT_PIPELINE: PipelineStep[] = [
-  { id: 'query', label: 'Query Parse', detail: 'Intent + history window' },
+  { id: 'query', label: 'Query Parse', detail: 'Intent + history' },
   { id: 'retrieve', label: 'RAG Retriever', detail: 'Resume + repo chunks' },
-  { id: 'model', label: 'Fine-Tuned LLM', detail: 'LoRA adapter (Phase 2)' },
-  { id: 'cite', label: 'Grounded Reply', detail: 'Source citations attached' },
+  { id: 'model', label: 'Groq LLM', detail: 'openai/gpt-oss-120b' },
+  { id: 'cite', label: 'Citations', detail: 'Verified refs' },
 ];
 
-const STARTER_HIGHLIGHTS = [
-  {
-    title: 'Full-Stack vs Mobile',
-    detail: 'Compare Chinmoy’s backend/web & Flutter/Android stacks',
-    prompt: 'Compare Chinmoy’s Full-Stack/Backend and Mobile skill sets.',
-  },
-  {
-    title: 'Nirvighna internship',
-    detail: '60+ REST APIs, SSE/FCM, Riverpod 2.x, Razorpay',
-    prompt: 'Tell me about Chinmoy’s internship at Nirvighna Services.',
-  },
-  {
-    title: 'Soft skills & leadership',
-    detail: 'BLOCKVERSE coordination, ownership & testing habits',
-    prompt: 'What are Chinmoy’s soft skills and leadership experience?',
-  },
-  {
-    title: 'Education & contact',
-    detail: 'AKGEC ’28, email, GitHub, LinkedIn & resume PDFs',
-    prompt: 'Where does Chinmoy study and how can I reach him?',
-  },
+// Single concise row of 5 suggestions — no duplicate card wall
+const QUICK_PROMPTS = [
+  { label: 'Internship', prompt: 'Tell me about Chinmoy’s internship at Nirvighna Services.' },
+  { label: 'Kairos', prompt: 'Break down the Kairos project (SIH 2026) in detail.' },
+  { label: 'Skills', prompt: 'Compare Chinmoy’s Full-Stack/Backend and Mobile skill sets.' },
+  { label: 'Soft skills', prompt: 'What are Chinmoy’s soft skills and leadership experience?' },
+  { label: 'Contact', prompt: 'Where does Chinmoy study and how can I reach him?' },
 ];
 
 function renderInlineFormatted(line: string) {
@@ -128,6 +122,70 @@ function FormattedMessage({ content }: { content: string }) {
   );
 }
 
+function ProgressiveBotMessage({
+  content,
+  animate,
+  onDone,
+}: {
+  content: string;
+  animate: boolean;
+  onDone?: () => void;
+}) {
+  const [visibleChars, setVisibleChars] = useState(() =>
+    animate && !prefersReducedMotion() ? 0 : content.length
+  );
+
+  useEffect(() => {
+    if (!animate || prefersReducedMotion()) return;
+    let current = 0;
+    const step = Math.max(4, Math.ceil(content.length / 28));
+    const timer = window.setInterval(() => {
+      current = Math.min(content.length, current + step);
+      setVisibleChars(current);
+      if (current >= content.length) {
+        window.clearInterval(timer);
+        onDone?.();
+      }
+    }, 18);
+    return () => window.clearInterval(timer);
+  }, [animate, content, onDone]);
+
+  const shown =
+    !animate || prefersReducedMotion() ? content : content.slice(0, visibleChars);
+  return <FormattedMessage content={shown} />;
+}
+
+function TypingDots() {
+  const dotsRef = useRef<HTMLSpanElement | null>(null);
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.to('[data-typing-dot]', {
+        y: -5,
+        duration: 0.34,
+        stagger: 0.1,
+        repeat: -1,
+        yoyo: true,
+        ease: 'power2.inOut',
+      });
+    },
+    { scope: dotsRef }
+  );
+
+  return (
+    <span ref={dotsRef} className="inline-flex items-center gap-1" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          data-typing-dot
+          className="h-2 w-2 rounded-full"
+          style={{ backgroundColor: 'var(--text-primary)' }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function AskMyBot({
   queuedPrompt,
   onQueuedPromptHandled,
@@ -139,17 +197,37 @@ export function AskMyBot({
   const [isLoading, setIsLoading] = useState(false);
   const [activeStage, setActiveStage] = useState<number>(-1);
   const [pipeline, setPipeline] = useState<PipelineStep[]>(DEFAULT_PIPELINE);
-  const [showPipeline, setShowPipeline] = useState(false);
-  const [showApiSpec, setShowApiSpec] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [lastMode, setLastMode] = useState<'demo-rag' | 'live-fastapi'>('demo-rag');
   const [selectedSource, setSelectedSource] = useState<SourceCitation | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [revealMsgId, setRevealMsgId] = useState<string | null>(null);
+  const [isTalking, setIsTalking] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const resetIconRef = useRef<SVGSVGElement | null>(null);
+  const flipExpandRef = useRef<Flip.FlipState | null>(null);
 
   const hasConversation = messages.length > 1 || isLoading;
+  const botRiveMode = isLoading ? 1 : isTalking ? 2 : 0;
+
+  useGSAP(
+    () => {
+      staggerIn('[data-suggestion-pill]', {
+        y: 10,
+        scale: 0.96,
+        stagger: 0.045,
+        duration: 0.28,
+        trigger: '[data-suggestion-row]',
+        start: 'top 92%',
+      });
+    },
+    { scope: sectionRef }
+  );
 
   // Detect live FastAPI + Qdrant backend automatically on mount
   useEffect(() => {
@@ -158,20 +236,20 @@ export function AskMyBot({
       if (!active || !health?.ok) return;
       setLastMode('live-fastapi');
       setPipeline([
-        { id: 'query', label: 'Query Parse', detail: 'Intent + history window' },
+        { id: 'query', label: 'Query Parse', detail: 'Intent + history' },
         {
           id: 'retrieve',
           label: health.qdrantConnected ? 'Qdrant Hybrid RAG' : 'Lexical RAG',
           detail: health.qdrantConnected
-            ? `${health.collectionPoints} vectors indexed`
-            : 'Local chunk fallback',
+            ? `${health.collectionPoints} vectors`
+            : 'Local fallback',
         },
         {
           id: 'model',
-          label: health.groqConfigured ? 'Groq LLM' : 'Extractive Fallback',
+          label: health.groqConfigured ? 'Groq LLM' : 'Fallback',
           detail: health.groqConfigured ? health.model : 'Set GROQ_API_KEY',
         },
-        { id: 'cite', label: 'Citations', detail: 'Verified resume refs' },
+        { id: 'cite', label: 'Citations', detail: 'Verified refs' },
       ]);
     });
     return () => {
@@ -182,9 +260,7 @@ export function AskMyBot({
   useEffect(() => {
     if (!hasConversation) return;
     const el = scrollRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages, isLoading, hasConversation]);
 
   useEffect(() => {
@@ -196,20 +272,39 @@ export function AskMyBot({
   }, [queuedPrompt?.id]);
 
   useEffect(() => {
-    if (!isLoading) {
-      setActiveStage(-1);
-      return;
-    }
-    setActiveStage(0);
+    if (!isLoading) return;
+    const t0 = window.setTimeout(() => setActiveStage(0), 0);
     const t1 = window.setTimeout(() => setActiveStage(1), 110);
     const t2 = window.setTimeout(() => setActiveStage(2), 230);
     const t3 = window.setTimeout(() => setActiveStage(3), 340);
     return () => {
+      window.clearTimeout(t0);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
   }, [isLoading]);
+
+  const handleToggleExpand = () => {
+    if (panelRef.current && !prefersReducedMotion()) {
+      flipExpandRef.current = Flip.getState(
+        [panelRef.current, scrollRef.current].filter(Boolean) as Element[]
+      );
+    }
+    setIsExpanded((v) => !v);
+  };
+
+  useLayoutEffect(() => {
+    const state = flipExpandRef.current;
+    if (!state) return;
+    flipExpandRef.current = null;
+    Flip.from(state, {
+      duration: DURATION.base,
+      ease: EASE.out,
+      nested: true,
+      prune: true,
+    });
+  }, [isExpanded]);
 
   async function submitPrompt(rawText: string) {
     const text = rawText.trim();
@@ -236,10 +331,13 @@ export function AskMyBot({
       setPipeline(result.pipeline);
       setLastMode(result.mode);
 
+      const replyId = createMessageId();
+      setRevealMsgId(replyId);
+      setIsTalking(true);
       setMessages((prev) => [
         ...prev,
         {
-          id: createMessageId(),
+          id: replyId,
           role: 'assistant',
           content: result.answer,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -248,6 +346,7 @@ export function AskMyBot({
           latencyMs: result.latencyMs,
         },
       ]);
+      window.setTimeout(() => setIsTalking(false), 1200);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
         setMessages((prev) => [
@@ -255,8 +354,7 @@ export function AskMyBot({
           {
             id: createMessageId(),
             role: 'assistant',
-            content:
-              'Request interrupted. Try again, or verify whether the FastAPI server in `askmybot/` is running.',
+            content: 'Request interrupted. Please try again.',
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             mode: 'demo-rag',
           },
@@ -283,13 +381,47 @@ export function AskMyBot({
   const handleStop = () => {
     abortRef.current?.abort();
     setIsLoading(false);
+    setActiveStage(-1);
+    setIsTalking(false);
   };
 
   const handleReset = () => {
     abortRef.current?.abort();
     setIsLoading(false);
+    setActiveStage(-1);
+    setIsTalking(false);
     setSelectedSource(null);
+
+    const reduced = prefersReducedMotion();
+    if (resetIconRef.current && !reduced) {
+      gsap.fromTo(
+        resetIconRef.current,
+        { rotation: 0 },
+        { rotation: 360, duration: DURATION.base, ease: EASE.out, overwrite: 'auto' }
+      );
+    }
+
+    const feed = scrollRef.current;
+    if (feed && messages.length > 1 && !reduced) {
+      gsap.to(feed.children, {
+        opacity: 0,
+        y: -8,
+        duration: 0.18,
+        stagger: 0.02,
+        ease: EASE.press,
+        onComplete: () => {
+          setMessages([getInitialBotMessage()]);
+          setRevealMsgId(null);
+          setPipeline(DEFAULT_PIPELINE);
+          gsap.set(feed.children, { clearProps: 'opacity,transform' });
+          composerRef.current?.focus();
+        },
+      });
+      return;
+    }
+
     setMessages([getInitialBotMessage()]);
+    setRevealMsgId(null);
     setPipeline(DEFAULT_PIPELINE);
     composerRef.current?.focus();
   };
@@ -308,121 +440,86 @@ export function AskMyBot({
 
   return (
     <section
+      ref={sectionRef}
       id="askmybot"
       className="scroll-mt-20"
       aria-labelledby="askmybot-heading"
     >
-      <div className="brutal-card overflow-hidden">
-        {/* Header Bar (Secondary Lime accent) */}
+      <div ref={panelRef} className="brutal-card overflow-hidden">
+        {/* Clean, minimal header */}
         <div
-          className="flex flex-wrap items-center justify-between gap-3 border-b-2 px-4 py-3 sm:px-5"
+          className="flex items-center justify-between gap-3 border-b-2 px-4 py-3 sm:px-5"
           style={{
             backgroundColor: 'var(--accent-secondary)',
             color: 'var(--accent-secondary-ink)',
             borderColor: 'var(--border-ink)',
           }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border-2"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
               style={{
-                backgroundColor: '#141413',
-                color: '#C8F135',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
               aria-hidden="true"
             >
-              <Terminal className="h-4 w-4" strokeWidth={2.2} />
+              <RiveSlot
+                src="/rive/askmybot-avatar.riv"
+                artboard="BotAvatar"
+                stateMachine="BotState"
+                inputName="mode"
+                inputValue={botRiveMode}
+                width={20}
+                height={20}
+                fallback={
+                  <Terminal
+                    className={`h-4 w-4 ${isLoading ? 'typing-bar' : ''}`}
+                    strokeWidth={2.2}
+                  />
+                }
+              />
             </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="askmybot-heading" className="font-mono text-sm font-bold tracking-tight">
-                  askmybot
-                </h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 id="askmybot-heading" className="font-mono text-sm font-bold tracking-tight">
+                AskMyBot
+              </h2>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs font-semibold"
+                style={{
+                  backgroundColor:
+                    lastMode === 'live-fastapi' ? 'var(--status-bg)' : 'var(--bg-surface)',
+                  color:
+                    lastMode === 'live-fastapi' ? 'var(--status-ink)' : 'var(--text-primary)',
+                  borderColor: 'var(--border-ink)',
+                }}
+              >
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs font-semibold"
+                  className="h-1.5 w-1.5 rounded-full"
                   style={{
                     backgroundColor:
-                      lastMode === 'live-fastapi' ? 'var(--status-bg)' : '#FFFDF7',
-                    color: lastMode === 'live-fastapi' ? 'var(--status-ink)' : '#141413',
-                    borderColor: '#141413',
+                      lastMode === 'live-fastapi' ? 'var(--status-dot)' : 'var(--accent-primary)',
                   }}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor:
-                        lastMode === 'live-fastapi' ? 'var(--status-dot)' : '#FF5E3A',
-                    }}
-                    aria-hidden="true"
-                  />
-                  {lastMode === 'live-fastapi' ? 'Live FastAPI' : 'Demo RAG'}
-                </span>
-              </div>
-              <p className="mt-0.5 font-mono text-xs" style={{ color: '#262622' }}>
-                Ask deeper questions about roles, architecture &amp; soft skills
-              </p>
+                  aria-hidden="true"
+                />
+                {lastMode === 'live-fastapi' ? 'Live' : 'Demo'}
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Only 2 quiet utility controls */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onOpenResume('fullstack')}
-              aria-label="Open resume PDFs"
-              className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border-2 px-2.5 py-1.5 font-mono text-xs font-semibold"
-              style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
-              }}
-            >
-              <FileText className="h-3.5 w-3.5" strokeWidth={2} />
-              <span className="hidden sm:inline">PDFs</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPipeline((v) => !v)}
-              aria-label="Toggle RAG pipeline inspector"
-              aria-pressed={showPipeline}
-              className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border-2 px-2.5 py-1.5 font-mono text-xs font-semibold"
-              style={{
-                backgroundColor: showPipeline ? '#141413' : '#FFFDF7',
-                color: showPipeline ? '#C8F135' : '#141413',
-                borderColor: '#141413',
-              }}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} />
-              <span className="hidden sm:inline">Pipeline</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowApiSpec((v) => !v)}
-              aria-label="Toggle API contract specification"
-              aria-pressed={showApiSpec}
-              className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border-2 px-2.5 py-1.5 font-mono text-xs font-semibold"
-              style={{
-                backgroundColor: showApiSpec ? '#141413' : '#FFFDF7',
-                color: showApiSpec ? '#C8F135' : '#141413',
-                borderColor: '#141413',
-              }}
-            >
-              <Code className="h-3.5 w-3.5" strokeWidth={2} />
-              <span className="hidden sm:inline">API</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsExpanded((v) => !v)}
+              onClick={handleToggleExpand}
               aria-label={isExpanded ? 'Collapse chat height' : 'Expand chat height'}
               title={isExpanded ? 'Standard height' : 'Expand height'}
               className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
               style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
             >
               {isExpanded ? (
@@ -439,94 +536,24 @@ export function AskMyBot({
               title="Reset chat"
               className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
               style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
             >
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+              <RotateCcw ref={resetIconRef} className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
           </div>
         </div>
 
-        {/* Collapsible RAG Pipeline Inspector */}
-        {showPipeline && (
-          <div
-            className="border-b-2 px-4 py-3 sm:px-5"
-            style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-ink)',
-            }}
-          >
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {pipeline.map((step, idx) => {
-                const isLit = isLoading && activeStage === idx;
-                return (
-                  <div
-                    key={step.id}
-                    className="rounded-[5px] border-2 px-3 py-2 transition-colors"
-                    style={{
-                      backgroundColor: isLit ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                      color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
-                      borderColor: 'var(--border-ink)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between font-mono text-xs font-semibold">
-                      <span className="tabular-nums">0{idx + 1}</span>
-                      <span>{isLit ? 'active' : 'ready'}</span>
-                    </div>
-                    <div className="mt-1 text-[13px] font-bold">{step.label}</div>
-                    <div
-                      className="mt-0.5 truncate font-mono text-xs"
-                      style={{ color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-muted)' }}
-                    >
-                      {step.detail}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Collapsible FastAPI Contract */}
-        {showApiSpec && (
-          <div
-            className="border-b-2 px-4 py-3 sm:px-5"
-            style={{
-              backgroundColor: 'var(--bg-header)',
-              borderColor: 'var(--border-ink)',
-            }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                FastAPI contract ({API_CONTRACT_EXAMPLE.endpoint})
-              </span>
-              <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-                env: VITE_API_URL
-              </span>
-            </div>
-            <pre
-              className="custom-scroll mt-2 overflow-x-auto rounded-[5px] border-2 p-3 font-mono text-xs leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              {JSON.stringify(API_CONTRACT_EXAMPLE, null, 2)}
-            </pre>
-          </div>
-        )}
-
-        {/* Conversation Feed — compact when idle with useful starter cards */}
+        {/* Focused conversation feed */}
         <div
           ref={scrollRef}
-          className={`custom-scroll flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5 ${
+          className={`custom-scroll flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5 ${
             isExpanded
-              ? 'h-[560px]'
+              ? 'h-[520px]'
               : hasConversation
-                ? 'max-h-[420px] min-h-[240px]'
+                ? 'max-h-[400px] min-h-[180px]'
                 : 'h-auto'
           }`}
           style={{ backgroundColor: 'var(--bg-surface)' }}
@@ -534,6 +561,7 @@ export function AskMyBot({
         >
           {messages.map((msg) => {
             const isUser = msg.role === 'user';
+            const isWelcome = msg.id === 'welcome-msg';
             return (
               <div
                 key={msg.id}
@@ -561,20 +589,7 @@ export function AskMyBot({
                   }`}
                 >
                   <div
-                    className="mb-1 flex items-center gap-2 font-mono text-xs"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {isUser ? 'You' : 'AskMyBot'}
-                    </span>
-                    <span className="tabular-nums">{msg.timestamp}</span>
-                    {!isUser && typeof msg.latencyMs === 'number' && msg.latencyMs > 0 && (
-                      <span className="tabular-nums">· {msg.latencyMs}ms</span>
-                    )}
-                  </div>
-
-                  <div
-                    className="rounded-[6px] border-2 px-4 py-3 text-sm leading-relaxed"
+                    className="rounded-[6px] border-2 px-3.5 py-2.5 text-sm leading-relaxed"
                     style={{
                       backgroundColor: isUser ? 'var(--accent-primary)' : 'var(--bg-inset)',
                       color: isUser ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
@@ -585,13 +600,18 @@ export function AskMyBot({
                     {isUser ? (
                       <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                     ) : (
-                      <FormattedMessage content={msg.content} />
+                      <ProgressiveBotMessage
+                        content={msg.content}
+                        animate={msg.id === revealMsgId}
+                        onDone={() => setIsTalking(false)}
+                      />
                     )}
                   </div>
 
-                  {!isUser && (
+                  {/* Show sources & copy ONLY on real replies (not the welcome greeting) */}
+                  {!isUser && !isWelcome && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {msg.sources?.map((src) => {
+                      {msg.sources?.slice(0, 3).map((src) => {
                         const isSelected = selectedSource?.id === src.id;
                         return (
                           <button
@@ -600,7 +620,7 @@ export function AskMyBot({
                             onClick={() =>
                               setSelectedSource((prev) => (prev?.id === src.id ? null : src))
                             }
-                            className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border-[1.5px] px-2 py-1 font-mono text-xs transition-colors"
+                            className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs transition-colors"
                             style={{
                               backgroundColor: isSelected
                                 ? 'var(--accent-secondary)'
@@ -614,10 +634,7 @@ export function AskMyBot({
                             }}
                           >
                             <Database className="h-3 w-3 shrink-0" strokeWidth={2} />
-                            <span>{src.label}</span>
-                            <span className="tabular-nums font-semibold">
-                              {Math.round(src.score * 100)}%
-                            </span>
+                            <span>{src.label.split(' · ')[0]}</span>
                           </button>
                         );
                       })}
@@ -626,7 +643,7 @@ export function AskMyBot({
                         type="button"
                         onClick={() => void handleCopy(msg.id, msg.content)}
                         aria-label="Copy response text"
-                        className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-1 font-mono text-xs"
+                        className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-subtle)',
@@ -652,54 +669,6 @@ export function AskMyBot({
             );
           })}
 
-          {/* Intentional "Try asking" highlights when chat is fresh — eliminates dead space */}
-          {!hasConversation && (
-            <div className="mt-1">
-              <p
-                className="mb-2.5 font-mono text-xs font-semibold"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                Try asking about
-              </p>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {STARTER_HIGHLIGHTS.map((item) => (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => void submitPrompt(item.prompt)}
-                    className="brutal-focus group flex cursor-pointer items-start justify-between gap-3 rounded-[6px] border-2 px-3.5 py-3 text-left transition-transform hover:-translate-y-0.5"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-ink)',
-                      boxShadow: 'var(--shadow-sm)',
-                    }}
-                  >
-                    <div className="min-w-0">
-                      <div
-                        className="text-[13.5px] font-bold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {item.title}
-                      </div>
-                      <p
-                        className="mt-0.5 text-xs leading-snug"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {item.detail}
-                      </p>
-                    </div>
-                    <ArrowUpRight
-                      className="mt-0.5 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                      strokeWidth={2}
-                      style={{ color: 'var(--text-primary)' }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Skeleton typing state */}
           {isLoading && (
             <div className="msg-enter flex gap-3" role="status" aria-label="AskMyBot is thinking">
               <span
@@ -711,29 +680,43 @@ export function AskMyBot({
                 }}
                 aria-hidden="true"
               >
-                <Bot className="h-4 w-4" strokeWidth={2} />
+                <RiveSlot
+                  src="/rive/askmybot-avatar.riv"
+                  artboard="BotAvatar"
+                  stateMachine="BotState"
+                  inputName="mode"
+                  inputValue={1}
+                  width={18}
+                  height={18}
+                  fallback={<Bot className="h-4 w-4" strokeWidth={2} />}
+                />
               </span>
               <div
-                className="flex w-64 max-w-[78%] flex-col gap-2 rounded-[6px] border-2 px-4 py-3"
+                className="inline-flex items-center gap-3 rounded-[6px] border-2 px-4 py-3"
                 style={{
                   backgroundColor: 'var(--bg-inset)',
                   borderColor: 'var(--border-ink)',
                 }}
               >
-                <span className="font-mono text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                  {pipeline[Math.max(activeStage, 0)]?.label ?? 'Retrieving context'}…
-                </span>
-                <div className="typing-bar h-2.5 w-full rounded-[2px]" style={{ backgroundColor: 'var(--border-subtle)' }} />
-                <div className="typing-bar h-2.5 w-4/5 rounded-[2px]" style={{ backgroundColor: 'var(--border-subtle)', animationDelay: '150ms' }} />
+                <RiveSlot
+                  src="/rive/typing-indicator.riv"
+                  artboard="TypingDots"
+                  stateMachine="TypingState"
+                  inputName="isTyping"
+                  inputValue={true}
+                  width={36}
+                  height={18}
+                  fallback={<TypingDots />}
+                />
               </div>
             </div>
           )}
         </div>
 
-        {/* Source Preview Drawer */}
+        {/* Source Preview Drawer (only when user clicks a citation pill) */}
         {selectedSource && (
           <div
-            className="flex items-start justify-between gap-3 border-t-2 px-4 py-3 sm:px-5"
+            className="flex items-start justify-between gap-3 border-t-2 px-4 py-2.5 sm:px-5"
             style={{
               backgroundColor: 'var(--accent-secondary)',
               color: 'var(--accent-secondary-ink)',
@@ -741,24 +724,20 @@ export function AskMyBot({
             }}
           >
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
-                <span>Source: {selectedSource.label}</span>
-                <span>({selectedSource.section})</span>
-                <span className="tabular-nums">
-                  match {Math.round(selectedSource.score * 100)}%
-                </span>
+              <div className="font-mono text-xs font-bold">
+                {selectedSource.label} · {Math.round(selectedSource.score * 100)}%
               </div>
-              <p className="mt-1 text-[13px] leading-snug">{selectedSource.snippet}</p>
+              <p className="mt-0.5 text-[13px] leading-snug">{selectedSource.snippet}</p>
             </div>
             <button
               type="button"
               onClick={() => setSelectedSource(null)}
-              aria-label="Close source citation preview"
-              className="brutal-focus shrink-0 cursor-pointer rounded-[4px] border-2 px-2.5 py-1 font-mono text-xs font-semibold"
+              aria-label="Close source preview"
+              className="brutal-focus shrink-0 cursor-pointer rounded-[4px] border-2 px-2 py-0.5 font-mono text-xs font-semibold"
               style={{
-                backgroundColor: '#FFFDF7',
-                color: '#141413',
-                borderColor: '#141413',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-ink)',
               }}
             >
               Close
@@ -766,18 +745,20 @@ export function AskMyBot({
           </div>
         )}
 
-        {/* Suggestion Pill Strip — horizontally scrollable on mobile */}
+        {/* Single crisp row of 5 quick prompts */}
         <div
-          className="border-t-2 px-4 py-3 sm:px-5"
+          data-suggestion-row
+          className="border-t px-4 py-2.5 sm:px-5"
           style={{
-            backgroundColor: 'var(--bg-inset)',
-            borderColor: 'var(--border-ink)',
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-divider)',
           }}
         >
           <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            {PROMPT_SUGGESTIONS.map((item) => (
+            {QUICK_PROMPTS.map((item) => (
               <button
                 key={item.label}
+                data-suggestion-pill
                 type="button"
                 disabled={isLoading}
                 onClick={() => void submitPrompt(item.prompt)}
@@ -790,10 +771,10 @@ export function AskMyBot({
           </div>
         </div>
 
-        {/* Composer — exact matching heights + unmistakable active state & focus ring */}
+        {/* Clean Composer */}
         <form
           onSubmit={handleSubmit}
-          className="border-t-2 p-4 sm:p-5"
+          className="border-t-2 p-4 sm:px-5 sm:py-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-ink)',
@@ -855,17 +836,71 @@ export function AskMyBot({
           </div>
 
           <div
-            className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs"
+            className="mt-2 flex items-center justify-between gap-2 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
           >
-            <span>Enter to send · Shift+Enter for new line</span>
-            <span>
-              {lastMode === 'live-fastapi'
-                ? 'Live FastAPI · Qdrant RAG + Groq'
-                : 'Demo fallback · start askmybot/ for live RAG'}
-            </span>
+            <span>Enter to send</span>
+            <button
+              type="button"
+              onClick={() => setShowDetails((v) => !v)}
+              className="brutal-focus cursor-pointer rounded-sm underline underline-offset-4 hover:opacity-85"
+              style={{ color: 'var(--text-muted)' }}
+              aria-expanded={showDetails}
+            >
+              {showDetails ? 'Hide tech details' : 'How it works'}
+            </button>
           </div>
         </form>
+
+        {/* Quiet, optional Pipeline + API Spec drawer (hidden by default) */}
+        {showDetails && (
+          <div
+            className="border-t-2 px-4 py-4 sm:px-5"
+            style={{
+              backgroundColor: 'var(--bg-inset)',
+              borderColor: 'var(--border-ink)',
+            }}
+          >
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {pipeline.map((step, idx) => {
+                const isLit = isLoading && activeStage === idx;
+                return (
+                  <div
+                    key={step.id}
+                    className="rounded-[5px] border-2 px-3 py-2"
+                    style={{
+                      backgroundColor: isLit ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                      color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
+                      borderColor: 'var(--border-ink)',
+                    }}
+                  >
+                    <div className="font-mono text-xs font-semibold">0{idx + 1} · {step.label}</div>
+                    <div
+                      className="mt-0.5 truncate font-mono text-xs"
+                      style={{ color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-muted)' }}
+                    >
+                      {step.detail}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs" style={{ color: 'var(--text-secondary)' }}>
+                Endpoint: <code>{API_CONTRACT_EXAMPLE.endpoint}</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => onOpenResume('fullstack')}
+                className="brutal-focus cursor-pointer font-mono text-xs font-semibold underline underline-offset-2"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                View source resumes
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

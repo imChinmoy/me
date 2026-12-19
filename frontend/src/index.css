@@ -150,6 +150,58 @@
   color-scheme: dark;
 }
 
+[data-theme="blue"] {
+  /* Deep Midnight Navy + Flutter/Docker Sky Cyan + Android Lime Status */
+  --bg-canvas: #061428;
+  --bg-surface: #0c203d;
+  --bg-inset: #132c52;
+  --bg-header: #040d1b;
+  --dot-color: rgba(125, 211, 252, 0.09);
+
+  --text-primary: #eef6ff;     /* 15.2:1 on surface */
+  --text-secondary: #c2dcf7;   /* 11.4:1 on surface, 9.5:1 on inset */
+  --text-muted: #8cb6e0;       /* 7.3:1 on surface, 6.1:1 on inset */
+
+  --border-ink: #b9dcff;
+  --border-subtle: #2c5282;
+  --border-divider: rgba(185, 220, 255, 0.18);
+  --shadow-color: #020812;
+  --shadow-sm: 2px 2px 0 0 #020812;
+  --shadow-md: 4px 4px 0 0 #020812;
+  --shadow-lg: 6px 6px 0 0 #020812;
+  --focus-ring: #38bdf8;
+
+  /* 1 Primary Accent: Electric Sky Cyan */
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #7dd3fc;
+  --accent-primary-ink: #061428; /* 9.6:1 */
+
+  /* 1 Secondary Accent: Soft Ice-Blue */
+  --accent-secondary: #60a5fa;
+  --accent-secondary-ink: #061428; /* 7.8:1 */
+
+  /* 1 Status Highlight: Crisp Android Green */
+  --status-bg: #113b2c;
+  --status-ink: #bbf7d0; /* 8.9:1 */
+  --status-dot: #4ade80;
+
+  /* Contribution Matrix (Navy -> Cobalt -> Cyan -> Ice) */
+  --contrib-0: #112747;
+  --contrib-1: #1d4e89;
+  --contrib-2: #2563eb;
+  --contrib-3: #38bdf8;
+  --contrib-4: #bbf7d0;
+
+  /* Diagram / Thumbnail Tokens */
+  --thumb-bg: #081931;
+  --thumb-node: #132c52;
+  --thumb-line: #b9dcff;
+
+  --scrollbar-track: #0c203d;
+  --scrollbar-thumb: #2c5282;
+  color-scheme: dark;
+}
+
 /* =====================================================================
    Base Layout & Drafting Grid
    ===================================================================== */
@@ -190,16 +242,8 @@ body {
     border: var(--border-base) solid var(--border-ink);
     box-shadow: var(--shadow-md);
     border-radius: var(--radius-lg);
-    transition: transform 140ms var(--ease-brutal), box-shadow 140ms var(--ease-brutal);
-  }
-
-  .brutal-card-hero:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: var(--shadow-lg);
-  }
-
-  [data-theme="dark"] .brutal-card-hero:hover {
-    box-shadow: 5px 5px 0 0 var(--border-subtle);
+    /* Transform is driven solely by GSAP (quickTo / Flip) to avoid CSS transition fighting */
+    transition: box-shadow 180ms var(--ease-brutal);
   }
 
   .brutal-card-quiet {
@@ -423,13 +467,59 @@ body {
   animation: slide-up-bar 180ms var(--ease-brutal) forwards;
 }
 
+/* View Transitions API circular theme reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Fallback transition for browsers without View Transitions */
+html.theme-transitioning body,
+html.theme-transitioning .brutal-card,
+html.theme-transitioning .brutal-card-hero,
+html.theme-transitioning .brutal-card-quiet {
+  transition: background-color 220ms var(--ease-brutal),
+    color 220ms var(--ease-brutal),
+    border-color 220ms var(--ease-brutal) !important;
+}
+
+/* Keep Rive/SVG fallback slots zero-CLS */
+.rive-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Subtle pulsing status dot fallback (paused under reduced-motion) */
+@keyframes status-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.72;
+  }
+}
+
+.status-breathe {
+  animation: status-breathe 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .msg-enter,
   .typing-bar,
-  .slide-up-bar {
+  .slide-up-bar,
+  .status-breathe {
     animation: none;
   }
   .brutal-card-hero,

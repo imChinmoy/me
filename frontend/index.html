@@ -9,6 +9,10 @@
       content="Portfolio of Chinmoy Senapoti — Full-Stack, Backend & Mobile Engineer. Explore Kairos, OrderUp, Ixia, and Irys, or ask AskMyBot for technical and role details."
     />
     <meta name="theme-color" content="#f4efe2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" data-dynamic-favicon="true" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preload" as="image" href="/avatar.webp" type="image/webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,8 +24,16 @@
       (function () {
         try {
           var saved = localStorage.getItem('portfolio-theme');
-          if (saved === 'dark' || saved === 'light') {
-            document.documentElement.setAttribute('data-theme', saved);
+          var theme = saved === 'dark' || saved === 'light' || saved === 'blue'
+            ? saved
+            : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          var metaColors = { light: '#f4efe2', dark: '#0e1116', blue: '#061428' };
+          if (meta) meta.setAttribute('content', metaColors[theme]);
+          var icon = document.querySelector('link[data-dynamic-favicon]');
+          if (icon && saved) {
+            icon.setAttribute('href', '/favicon-' + theme + '.svg?v=' + theme);
           }
         } catch (e) {}
       })();
