@@ -1,0 +1,298 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* =========================================================
+   Dual Theme Tokens: Creamed Light & GitHub Dark Brutalism
+   ========================================================= */
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #f6f1e3;
+  --bg-surface: #fffdf6;
+  --bg-inset: #ede5d0;
+  --bg-header: #f0e9d7;
+  --dot-color: rgba(20, 20, 19, 0.11);
+
+  --text-primary: #141413;
+  --text-secondary: #433f38;
+  --text-muted: #696358;
+
+  --border-ink: #141413;
+  --border-subtle: rgba(20, 20, 19, 0.22);
+  --shadow-color: #141413;
+  --centerpiece-shadow: #141413;
+
+  --accent-primary: #ff5e3a;
+  --accent-primary-hover: #f24a24;
+  --accent-primary-ink: #141413;
+
+  --accent-lime: #c8f135;
+  --accent-lime-ink: #141413;
+
+  --accent-cobalt: #2b5cff;
+  --accent-cobalt-ink: #ffffff;
+
+  --accent-marigold: #ffd23f;
+  --accent-marigold-ink: #141413;
+
+  /* Contribution matrix levels (warm cream -> high-contrast green/lime ink) */
+  --contrib-0: #e8e0ca;
+  --contrib-1: #d9f28d;
+  --contrib-2: #a5df34;
+  --contrib-3: #2a9d5c;
+  --contrib-4: #141413;
+
+  --scrollbar-track: #ede5d0;
+  --scrollbar-thumb: #141413;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0d1117;
+  --bg-surface: #161b22;
+  --bg-inset: #21262d;
+  --bg-header: #010409;
+  --dot-color: rgba(244, 239, 226, 0.08);
+
+  --text-primary: #f4efe2;
+  --text-secondary: #c2cad4;
+  --text-muted: #8b949e;
+
+  --border-ink: #e8e1cc;
+  --border-subtle: #343b46;
+  --shadow-color: #010409;
+  --centerpiece-shadow: #ff6b4a;
+
+  --accent-primary: #ff6b4a;
+  --accent-primary-hover: #ff532e;
+  --accent-primary-ink: #0d1117;
+
+  --accent-lime: #c8f135;
+  --accent-lime-ink: #0d1117;
+
+  --accent-cobalt: #5c85ff;
+  --accent-cobalt-ink: #0d1117;
+
+  --accent-marigold: #ffd23f;
+  --accent-marigold-ink: #0d1117;
+
+  /* Contribution matrix levels (GitHub dark meets acid lime) */
+  --contrib-0: #1f2630;
+  --contrib-1: #1f4d2e;
+  --contrib-2: #2f8246;
+  --contrib-3: #7ec930;
+  --contrib-4: #c8f135;
+
+  --scrollbar-track: #161b22;
+  --scrollbar-thumb: #4b5563;
+  color-scheme: dark;
+}
+
+/* =========================================================
+   Base & Drafting Grid
+   ========================================================= */
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--dot-color) 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* =========================================================
+   Neo-Brutalist Surfaces & Controls
+   ========================================================= */
+
+@layer components {
+  .brutal-card {
+    background-color: var(--bg-surface);
+    border: 2px solid var(--border-ink);
+    box-shadow: 4px 4px 0 0 var(--shadow-color);
+    border-radius: 6px;
+  }
+
+  .brutal-card-dark-pop {
+    background-color: var(--bg-surface);
+    border: 2px solid var(--border-ink);
+    box-shadow: 4px 4px 0 0 var(--shadow-color);
+    border-radius: 6px;
+  }
+
+  [data-theme="dark"] .brutal-card-dark-pop {
+    box-shadow: 4px 4px 0 0 var(--border-subtle);
+  }
+
+  .brutal-centerpiece {
+    background-color: var(--bg-surface);
+    border: 3px solid var(--border-ink);
+    box-shadow: 7px 7px 0 0 var(--centerpiece-shadow);
+    border-radius: 8px;
+  }
+
+  .brutal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    border: 2px solid var(--border-ink);
+    border-radius: 5px;
+    box-shadow: 3px 3px 0 0 var(--shadow-color);
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 140ms ease,
+      color 140ms ease;
+    cursor: pointer;
+  }
+
+  [data-theme="dark"] .brutal-btn {
+    box-shadow: 3px 3px 0 0 #000000;
+  }
+
+  .brutal-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 0 var(--shadow-color);
+  }
+
+  [data-theme="dark"] .brutal-btn:hover {
+    box-shadow: 4px 4px 0 0 var(--border-ink);
+  }
+
+  .brutal-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 0 var(--shadow-color);
+  }
+
+  .brutal-btn:disabled {
+    transform: none;
+    box-shadow: 2px 2px 0 0 var(--shadow-color);
+    cursor: not-allowed;
+  }
+
+  .brutal-btn:focus-visible,
+  .brutal-focus:focus-visible {
+    outline: 3px solid var(--accent-cobalt);
+    outline-offset: 2px;
+  }
+
+  .brutal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1.5px solid var(--border-ink);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1;
+    padding: 0.35rem 0.55rem;
+    transition: transform 120ms ease, background-color 140ms ease, box-shadow 120ms ease;
+  }
+
+  .brutal-chip-interactive {
+    cursor: pointer;
+    background-color: var(--bg-inset);
+    color: var(--text-primary);
+    box-shadow: 2px 2px 0 0 var(--shadow-color);
+  }
+
+  .brutal-chip-interactive:hover {
+    background-color: var(--accent-marigold);
+    color: var(--accent-marigold-ink);
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 0 var(--shadow-color);
+  }
+
+  .brutal-chip-interactive:active {
+    transform: translate(1px, 1px);
+    box-shadow: 0 0 0 0 var(--shadow-color);
+  }
+
+  /* Dark theme crisp border contrast on inset elements */
+  [data-theme="dark"] .brutal-chip {
+    border-color: var(--border-subtle);
+  }
+
+  [data-theme="dark"] .brutal-chip-interactive {
+    border-color: var(--border-ink);
+    box-shadow: 2px 2px 0 0 #000000;
+  }
+
+  [data-theme="dark"] .brutal-chip-interactive:hover {
+    box-shadow: 3px 3px 0 0 var(--accent-lime);
+  }
+}
+
+/* Scrollbar styling */
+.custom-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 2px;
+}
+
+/* Smooth fade-in for new chat messages */
+@keyframes msg-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.msg-enter {
+  animation: msg-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Caret blink for streaming indicator */
+@keyframes cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.cursor-blink {
+  animation: cursor-blink 900ms steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .msg-enter,
+  .cursor-blink {
+    animation: none;
+  }
+  .brutal-btn,
+  .brutal-chip {
+    transition: none;
+  }
+}
