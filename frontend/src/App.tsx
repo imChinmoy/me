@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AskMyBot } from './components/AskMyBot';
 import { ContributionGrid } from './components/ContributionGrid';
+import { KineticMarquee } from './components/KineticMarquee';
+import { MobileBottomDock } from './components/MobileBottomDock';
+import { MobileHeroStrip } from './components/MobileHeroStrip';
 import { OverviewSections } from './components/OverviewSections';
 import { ProfileSidebar } from './components/ProfileSidebar';
 import { ResumeModal } from './components/ResumeModal';
@@ -150,14 +153,14 @@ export default function App() {
         onJumpToBot={jumpToBot}
       />
 
-      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div className="grid grid-cols-1 gap-7 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
-          {/* Left GitHub-style Profile Rail */}
+      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[304px_minmax(0,1fr)] lg:gap-8">
+          {/* Desktop sticky sculpted Profile Rail (hidden on mobile where MobileHeroStrip renders) */}
           <ProfileSidebar theme={theme} onOpenResume={setActiveResumeId} />
 
-          {/* Right Column: Hero Projects -> Experience Timeline -> AskMyBot -> GitHub Heatmap */}
-          <div className="flex min-w-0 flex-col gap-7">
-            <OverviewSections onAskAbout={askAbout} />
+          {/* Main Column: AskMyBot SPOTLIGHT FIRST (both desktop & mobile!) */}
+          <div className="flex min-w-0 flex-col gap-6 sm:gap-7">
+            <MobileHeroStrip theme={theme} onOpenResume={setActiveResumeId} />
 
             <AskMyBot
               queuedPrompt={queuedPrompt}
@@ -166,13 +169,17 @@ export default function App() {
               onOpenResume={setActiveResumeId}
             />
 
+            <KineticMarquee />
+
+            <OverviewSections onAskAbout={askAbout} />
+
             <ContributionGrid />
           </div>
         </div>
       </main>
 
       <footer
-        className="mt-12 border-t-2 pb-24"
+        className="mt-12 border-t-2 pb-28 lg:pb-24"
         style={{
           backgroundColor: 'var(--bg-header)',
           borderColor: 'var(--border-ink)',
@@ -195,6 +202,7 @@ export default function App() {
       </footer>
 
       <StickyHireBar onOpenResume={setActiveResumeId} />
+      <MobileBottomDock onOpenResume={setActiveResumeId} onJumpToBot={jumpToBot} />
 
       <ResumeModal
         activeResumeId={activeResumeId}

@@ -23,12 +23,12 @@ export function StickyHireBar({ onOpenResume }: StickyHireBarProps) {
 
   return (
     <div
-      className="slide-up-bar fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2"
+      className="slide-up-bar fixed bottom-5 left-1/2 z-40 hidden w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 lg:block"
       role="region"
       aria-label="Quick contact bar"
     >
       <div
-        className="brutal-card flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+        className="brutal-card flex flex-wrap items-center justify-between gap-3 rounded-full px-5 py-3"
         style={{
           backgroundColor: 'var(--bg-surface)',
           boxShadow: 'var(--shadow-lg)',

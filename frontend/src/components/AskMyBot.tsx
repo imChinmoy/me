@@ -460,10 +460,10 @@ export function AskMyBot({
       className="scroll-mt-20"
       aria-labelledby="askmybot-heading"
     >
-      <div ref={panelRef} className="brutal-card overflow-hidden">
-        {/* Clean, minimal header */}
+      <div ref={panelRef} className="brutal-spotlight overflow-hidden">
+        {/* Clean, minimal dynamic header */}
         <div
-          className="flex items-center justify-between gap-3 border-b-2 px-4 py-3 sm:px-5"
+          className="flex items-center justify-between gap-3 border-b-2 px-4 py-3.5 sm:px-6"
           style={{
             backgroundColor: 'var(--accent-secondary)',
             color: 'var(--accent-secondary-ink)',
@@ -472,7 +472,7 @@ export function AskMyBot({
         >
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
@@ -497,11 +497,11 @@ export function AskMyBot({
               />
             </span>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 id="askmybot-heading" className="font-mono text-sm font-bold tracking-tight">
+              <h2 id="askmybot-heading" className="font-mono text-sm font-bold tracking-tight sm:text-[15px]">
                 AskMyBot
               </h2>
               <span
-                className="inline-flex items-center gap-1.5 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs font-semibold"
                 style={{
                   backgroundColor:
                     lastMode === 'live-fastapi' ? 'var(--status-bg)' : 'var(--bg-surface)',
@@ -511,26 +511,26 @@ export function AskMyBot({
                 }}
               >
                 <span
-                  className="h-1.5 w-1.5 rounded-full"
+                  className="status-breathe h-1.5 w-1.5 rounded-full"
                   style={{
                     backgroundColor:
                       lastMode === 'live-fastapi' ? 'var(--status-dot)' : 'var(--accent-primary)',
                   }}
                   aria-hidden="true"
                 />
-                {lastMode === 'live-fastapi' ? 'Live' : 'Demo'}
+                {lastMode === 'live-fastapi' ? 'Live RAG' : 'Demo'}
               </span>
             </div>
           </div>
 
-          {/* Only 2 quiet utility controls */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          {/* Only 2 quiet circular utility controls */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={handleToggleExpand}
               aria-label={isExpanded ? 'Collapse chat height' : 'Expand chat height'}
               title={isExpanded ? 'Standard height' : 'Expand height'}
-              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
+              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform hover:scale-105 active:scale-95"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
@@ -549,7 +549,7 @@ export function AskMyBot({
               onClick={handleReset}
               aria-label="Reset conversation"
               title="Reset chat"
-              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-2"
+              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform hover:scale-105 active:scale-95"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
@@ -583,7 +583,7 @@ export function AskMyBot({
                 className={`msg-enter flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
               >
                 <span
-                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
+                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                   style={{
                     backgroundColor: isUser ? 'var(--text-primary)' : 'var(--accent-secondary)',
                     color: isUser ? 'var(--bg-surface)' : 'var(--accent-secondary-ink)',
@@ -604,7 +604,9 @@ export function AskMyBot({
                   }`}
                 >
                   <div
-                    className="rounded-[6px] border-2 px-3.5 py-2.5 text-sm leading-relaxed"
+                    className={`border-2 px-4 py-3 text-sm leading-relaxed ${
+                      isUser ? 'bubble-user' : 'bubble-bot'
+                    }`}
                     style={{
                       backgroundColor: isUser ? 'var(--accent-primary)' : 'var(--bg-inset)',
                       color: isUser ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
@@ -635,7 +637,7 @@ export function AskMyBot({
                             onClick={() =>
                               setSelectedSource((prev) => (prev?.id === src.id ? null : src))
                             }
-                            className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs transition-colors"
+                            className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs transition-colors"
                             style={{
                               backgroundColor: isSelected
                                 ? 'var(--accent-secondary)'
@@ -658,7 +660,7 @@ export function AskMyBot({
                         type="button"
                         onClick={() => void handleCopy(msg.id, msg.content)}
                         aria-label="Copy response text"
-                        className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs"
+                        className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: 'var(--border-subtle)',
@@ -687,7 +689,7 @@ export function AskMyBot({
           {isLoading && (
             <div className="msg-enter flex gap-3" role="status" aria-label="AskMyBot is thinking">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                 style={{
                   backgroundColor: 'var(--accent-secondary)',
                   color: 'var(--accent-secondary-ink)',
@@ -707,7 +709,7 @@ export function AskMyBot({
                 />
               </span>
               <div
-                className="inline-flex items-center gap-3 rounded-[6px] border-2 px-4 py-3"
+                className="bubble-bot inline-flex items-center gap-3 border-2 px-4 py-3"
                 style={{
                   backgroundColor: 'var(--bg-inset)',
                   borderColor: 'var(--border-ink)',
@@ -807,8 +809,8 @@ export function AskMyBot({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about projects or roles…"
-                className="brutal-focus block h-12 w-full resize-none overflow-hidden whitespace-nowrap rounded-[5px] border-2 px-3.5 py-2.5 text-[13px] leading-6 placeholder:opacity-80 sm:text-sm"
+                placeholder="Ask me anything…"
+                className="brutal-focus block h-12 w-full resize-none overflow-hidden whitespace-nowrap rounded-full border-2 px-5 py-2.5 text-[13px] leading-6 placeholder:opacity-80 sm:text-sm"
                 style={{
                   backgroundColor: 'var(--bg-inset)',
                   borderColor: 'var(--border-ink)',

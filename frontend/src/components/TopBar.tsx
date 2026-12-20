@@ -1,7 +1,7 @@
 import { FileText, GitBranch, MessageSquare, Moon, Sun, Terminal } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { PROFILE, type ResumeDocument } from '../data/profile';
-import { magneticHover, pressHover } from '../lib/motion';
+import { magneticHover, pressHover, gsap, useGSAP } from '../lib/motion';
 
 export type ThemeMode = 'light' | 'dark' | 'blue';
 
@@ -26,6 +26,7 @@ export function TopBar({
 }: TopBarProps) {
   const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
   const botBtnRef = useRef<HTMLButtonElement | null>(null);
+  const progressRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     const cleanups = [
@@ -36,6 +37,19 @@ export function TopBar({
     return () => cleanups.forEach((fn) => fn());
   }, []);
 
+  useGSAP(() => {
+    if (!progressRef.current) return;
+    gsap.to(progressRef.current, {
+      scaleX: 1,
+      ease: 'none',
+      scrollTrigger: {
+        start: 0,
+        end: 'max',
+        scrub: 0.25,
+      },
+    });
+  });
+
   return (
     <header
       data-intro="header"
@@ -45,7 +59,14 @@ export function TopBar({
         borderColor: 'var(--border-ink)',
       }}
     >
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+      {/* Dynamic scroll progress bar */}
+      <span
+        ref={progressRef}
+        aria-hidden="true"
+        className="pointer-events-none block h-[3px] w-full origin-left scale-x-0"
+        style={{ backgroundColor: 'var(--accent-primary)' }}
+      />
+      <div className="mx-auto flex h-15 max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         {/* Repo-style brand breadcrumb */}
         <a
           href="#top"
@@ -53,10 +74,10 @@ export function TopBar({
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="brutal-focus flex min-w-0 items-center gap-2 whitespace-nowrap rounded-sm sm:gap-2.5"
+          className="brutal-focus flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full sm:gap-2.5"
         >
           <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
             style={{
               backgroundColor: 'var(--accent-primary)',
               borderColor: 'var(--border-ink)',
@@ -76,7 +97,7 @@ export function TopBar({
             <span style={{ color: 'var(--text-primary)' }}>portfolio</span>
           </span>
           <span
-            className="hidden items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs font-medium sm:inline-flex"
+            className="hidden items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs font-medium sm:inline-flex"
             style={{
               backgroundColor: 'var(--bg-inset)',
               borderColor: 'var(--border-subtle)',
@@ -88,13 +109,13 @@ export function TopBar({
           </span>
         </a>
 
-        {/* Controls: Primary / Secondary / Compact 3-theme switcher */}
+        {/* Controls: Primary / Secondary / Compact 3-theme pill switcher */}
         <nav className="flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Primary actions">
           <button
             ref={resumeBtnRef}
             type="button"
             onClick={() => onOpenResume('fullstack')}
-            className="brutal-btn brutal-btn-primary brutal-focus px-2.5 py-2 sm:px-3.5"
+            className="brutal-btn brutal-btn-primary brutal-focus px-3 py-2 sm:px-4"
           >
             <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
             <span className="hidden min-[380px]:inline">Resumes</span>
@@ -104,15 +125,15 @@ export function TopBar({
             ref={botBtnRef}
             type="button"
             onClick={onJumpToBot}
-            className="brutal-btn brutal-btn-neutral brutal-focus hidden px-3.5 py-2 sm:inline-flex"
+            className="brutal-btn brutal-btn-secondary brutal-focus hidden px-4 py-2 sm:inline-flex"
           >
-            <MessageSquare className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <MessageSquare className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
             <span>AskMyBot</span>
           </button>
 
-          {/* Multi-theme switcher: Cream / Dark / Blue */}
+          {/* Multi-theme pill switcher: Cream / Dark / Blue */}
           <div
-            className="inline-flex items-center gap-1 rounded-[5px] border-2 p-1"
+            className="inline-flex items-center gap-1 rounded-full border-2 p-1"
             style={{
               backgroundColor: 'var(--bg-inset)',
               borderColor: 'var(--border-ink)',
@@ -130,7 +151,7 @@ export function TopBar({
                   aria-label={opt.label}
                   aria-pressed={active}
                   title={opt.label}
-                  className="brutal-focus inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[3px] border-[1.5px] transition-transform hover:scale-105"
+                  className="brutal-focus inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-[1.5px] transition-transform hover:scale-110 active:scale-95"
                   style={{
                     backgroundColor: active ? 'var(--accent-primary)' : opt.swatch,
                     borderColor: active ? 'var(--border-ink)' : 'var(--border-subtle)',

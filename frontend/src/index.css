@@ -22,10 +22,12 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
-  /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  /* Dynamic Rounded Neo-Brutalist Radii */
+  --radius-sm: 10px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
+  --radius-pill: 9999px;
 
   /* Border Widths */
   --border-thin: 1.5px;
@@ -269,7 +271,7 @@ body {
     font-size: var(--text-sm);
     line-height: 1;
     border: var(--border-base) solid var(--border-ink);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     box-shadow: var(--shadow-sm);
     cursor: pointer;
     transition: transform 120ms var(--ease-brutal),
@@ -331,11 +333,11 @@ body {
     align-items: center;
     gap: 0.375rem;
     border: var(--border-thin) solid var(--border-ink);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     line-height: 1.1;
-    padding: 0.42rem 0.65rem;
+    padding: 0.45rem 0.85rem;
     white-space: nowrap;
     transition: transform 120ms var(--ease-brutal),
       box-shadow 120ms var(--ease-brutal),
@@ -371,13 +373,13 @@ body {
     display: inline-flex;
     align-items: center;
     border: var(--border-thin) solid var(--border-subtle);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background-color: var(--bg-inset);
     color: var(--text-secondary);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     line-height: 1.1;
-    padding: 0.25rem 0.5rem;
+    padding: 0.28rem 0.65rem;
     white-space: nowrap;
   }
 
@@ -386,14 +388,36 @@ body {
     align-items: center;
     gap: 0.4rem;
     border: var(--border-thin) solid var(--border-ink);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background-color: var(--status-bg);
     color: var(--status-ink);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     font-weight: 600;
     line-height: 1.1;
-    padding: 0.3rem 0.6rem;
+    padding: 0.34rem 0.78rem;
+  }
+
+  /* Organic dynamic avatar silhouette (not a rigid square!) */
+  .avatar-blob-frame {
+    border-radius: 34% 66% 52% 48% / 44% 38% 62% 56%;
+  }
+
+  /* Speech-bubble chat silhouettes */
+  .bubble-bot {
+    border-radius: 22px 22px 22px 6px;
+  }
+
+  .bubble-user {
+    border-radius: 22px 22px 6px 22px;
+  }
+
+  /* Spotlight card framing for AskMyBot centerpiece */
+  .brutal-spotlight {
+    background-color: var(--bg-surface);
+    border: var(--border-thick) solid var(--border-ink);
+    box-shadow: var(--shadow-lg);
+    border-radius: var(--radius-xl);
   }
 }
 
@@ -496,6 +520,40 @@ html.theme-transitioning .brutal-card-quiet {
   flex-shrink: 0;
 }
 
+/* Kinetic infinite marquee strip */
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 26s linear infinite;
+}
+
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Gentle organic float for key dynamic pills */
+@keyframes soft-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+
+.soft-float {
+  animation: soft-float 3.8s ease-in-out infinite;
+}
+
 /* Subtle pulsing status dot fallback (paused under reduced-motion) */
 @keyframes status-breathe {
   0%, 100% {
@@ -519,7 +577,9 @@ html.theme-transitioning .brutal-card-quiet {
   .msg-enter,
   .typing-bar,
   .slide-up-bar,
-  .status-breathe {
+  .status-breathe,
+  .marquee-track,
+  .soft-float {
     animation: none;
   }
   .brutal-card-hero,

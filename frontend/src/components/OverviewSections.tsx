@@ -196,7 +196,7 @@ function ProjectCard({
       ref={cardRef}
       data-flip-id={`project-${project.id}`}
       data-project-card
-      className={`brutal-card-hero flex flex-col overflow-hidden ${
+      className={`brutal-card-hero flex w-[84vw] max-w-[340px] shrink-0 snap-center flex-col overflow-hidden md:w-auto md:max-w-none md:shrink ${
         isExpanded ? 'md:col-span-2' : ''
       }`}
       style={{ willChange: 'transform' }}
@@ -223,7 +223,7 @@ function ProjectCard({
             >
               <span
                 ref={dotRef}
-                className="h-2.5 w-2.5 shrink-0 rounded-[2px] border"
+                className="h-2.5 w-2.5 shrink-0 rounded-full border"
                 style={{
                   backgroundColor: 'var(--accent-primary)',
                   borderColor: 'var(--border-ink)',
@@ -252,7 +252,7 @@ function ProjectCard({
             </p>
           </div>
           <span
-            className="rounded-[4px] border-[1.5px] px-2 py-1 font-mono text-xs font-semibold tabular-nums"
+            className="rounded-full border-[1.5px] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums"
             style={{
               backgroundColor: 'var(--bg-inset)',
               borderColor: 'var(--border-ink)',
@@ -357,6 +357,7 @@ function ProjectCard({
 export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
   const [expandedId, setExpandedId] = useState<ProjectRecord['id'] | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'mini'>('grid');
+  const [mobileSlide, setMobileSlide] = useState(0);
   const flipStateRef = useRef<Flip.FlipState | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -393,6 +394,20 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
           duration: DURATION.fast,
           stagger: 0.04,
           clearProps: 'opacity',
+        });
+        return;
+      }
+
+      // On mobile horizontal swipe carousel, run a crisp staggered pop-in instead of 2D right-stack math
+      if (window.innerWidth < 768) {
+        gsap.from(cards, {
+          opacity: 0,
+          y: 26,
+          scale: 0.94,
+          duration: 0.48,
+          stagger: 0.08,
+          ease: EASE.out,
+          clearProps: 'transform,opacity',
         });
         return;
       }
@@ -571,12 +586,12 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <span className="hidden font-mono text-xs font-medium sm:inline" style={{ color: 'var(--text-muted)' }}>
-              {viewMode === 'grid' ? 'Click card to expand' : 'Stacked in corner'}
+          <div className="hidden items-center gap-2.5 md:flex">
+            <span className="font-mono text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              {viewMode === 'grid' ? 'Click card to expand' : 'Mini 2×2'}
             </span>
             <div
-              className="inline-flex items-center gap-1 rounded-[5px] border-2 p-0.5"
+              className="inline-flex items-center gap-1 rounded-full border-2 p-1"
               style={{
                 backgroundColor: 'var(--bg-inset)',
                 borderColor: 'var(--border-ink)',
@@ -589,7 +604,7 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
                 onClick={() => handleSetViewMode('grid')}
                 aria-pressed={viewMode === 'grid'}
                 aria-label="Grid view"
-                className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] px-2.5 py-1 font-mono text-xs font-semibold transition-colors"
+                className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors"
                 style={{
                   backgroundColor: viewMode === 'grid' ? 'var(--accent-primary)' : 'transparent',
                   color: viewMode === 'grid' ? 'var(--accent-primary-ink)' : 'var(--text-secondary)',
@@ -603,7 +618,7 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
                 onClick={() => handleSetViewMode('mini')}
                 aria-pressed={viewMode === 'mini'}
                 aria-label="Mini corner stack view"
-                className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] px-2.5 py-1 font-mono text-xs font-semibold transition-colors"
+                className="brutal-focus inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold transition-colors"
                 style={{
                   backgroundColor: viewMode === 'mini' ? 'var(--accent-primary)' : 'transparent',
                   color: viewMode === 'mini' ? 'var(--accent-primary-ink)' : 'var(--text-secondary)',
@@ -614,20 +629,57 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
               </button>
             </div>
           </div>
+          <span
+            className="font-mono text-xs font-medium md:hidden"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Swipe cards →
+          </span>
         </div>
 
         {viewMode === 'grid' ? (
-          <div ref={gridRef} className="relative grid grid-cols-1 gap-4 md:grid-cols-2">
-            {PROJECTS.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                isExpanded={expandedId === project.id}
-                onToggleExpand={handleToggleExpand}
-                onAskAbout={onAskAbout}
-              />
-            ))}
-          </div>
+          <>
+            <div
+              ref={gridRef}
+              onScroll={(e) => {
+                if (window.innerWidth >= 768) return;
+                const el = e.currentTarget;
+                const approxCard = Math.min(window.innerWidth * 0.84, 340) + 16;
+                const idx = Math.max(
+                  0,
+                  Math.min(PROJECTS.length - 1, Math.round(el.scrollLeft / approxCard))
+                );
+                setMobileSlide(idx);
+              }}
+              className="no-scrollbar relative -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 pt-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 md:pt-0"
+            >
+              {PROJECTS.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  isExpanded={expandedId === project.id}
+                  onToggleExpand={handleToggleExpand}
+                  onAskAbout={onAskAbout}
+                />
+              ))}
+            </div>
+
+            {/* Dynamic pagination pills on mobile swipe carousel */}
+            <div className="mt-2 flex items-center justify-center gap-2 md:hidden" aria-hidden="true">
+              {PROJECTS.map((project, idx) => (
+                <span
+                  key={project.id}
+                  className="h-2 rounded-full border-[1.5px] transition-all duration-200"
+                  style={{
+                    width: mobileSlide === idx ? '26px' : '8px',
+                    backgroundColor:
+                      mobileSlide === idx ? 'var(--accent-primary)' : 'var(--bg-inset)',
+                    borderColor: 'var(--border-ink)',
+                  }}
+                />
+              ))}
+            </div>
+          </>
         ) : (
           <div className="flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-start">
             {/* Useful recruiter snapshot in place of the old placeholder bar */}
@@ -850,7 +902,7 @@ export function OverviewSections({ onAskAbout }: OverviewSectionsProps) {
               className="relative flex flex-col gap-2 pl-7 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
             >
               <span
-                className="absolute left-0 top-1.5 h-4 w-4 rounded-[3px] border-2"
+                className="absolute left-0 top-1.5 h-4 w-4 rounded-full border-2"
                 style={{
                   backgroundColor: idx === 0 ? 'var(--accent-primary)' : 'var(--bg-surface)',
                   borderColor: 'var(--border-ink)',

@@ -148,26 +148,26 @@ export function ProfileSidebar({ theme, onOpenResume }: ProfileSidebarProps) {
     <aside
       ref={asideRef}
       data-intro="sidebar"
-      className="flex flex-col gap-5 lg:sticky lg:top-20 lg:self-start"
+      className="hidden flex-col gap-5 lg:sticky lg:top-20 lg:flex lg:self-start"
     >
       {/* Identity Card */}
       <div className="brutal-card p-5">
         <div
           data-parallax="avatar-wrap"
-          className="relative mx-auto w-full max-w-[240px] lg:max-w-none"
+          className="relative mx-auto w-full max-w-[232px]"
         >
-          {/* Subtle orange backdrop shape for light scroll parallax */}
+          {/* Organic tilted parallax accent behind avatar */}
           <span
             data-parallax="avatar-accent"
             aria-hidden="true"
-            className="pointer-events-none absolute -right-1.5 -top-1.5 h-full w-full rounded-[6px] border-2"
+            className="avatar-blob-frame pointer-events-none absolute -right-2 -top-2 h-full w-full rotate-3 border-2"
             style={{
               backgroundColor: 'var(--accent-primary)',
               borderColor: 'var(--border-ink)',
             }}
           />
           <div
-            className="relative overflow-hidden rounded-[6px] border-2"
+            className="avatar-blob-frame relative overflow-hidden border-2"
             style={{
               borderColor: 'var(--border-ink)',
               backgroundColor: 'var(--bg-inset)',
@@ -185,9 +185,9 @@ export function ProfileSidebar({ theme, onOpenResume }: ProfileSidebarProps) {
           </div>
         </div>
 
-        {/* Clean non-overlapping status placement */}
-        <div className="mt-4">
-          <span className="brutal-status-pill">
+        {/* Floating organic status placement */}
+        <div className="mt-5">
+          <span className="brutal-status-pill soft-float">
             <RiveSlot
               src="/rive/status-badge.riv"
               artboard="StatusDot"
@@ -245,24 +245,25 @@ export function ProfileSidebar({ theme, onOpenResume }: ProfileSidebarProps) {
           </div>
         </div>
 
-        {/* Synced GitHub Stats (animated count-up on reveal) */}
-        <div
-          className="mt-5 grid grid-cols-3 divide-x-2 rounded-[5px] border-2"
-          style={{
-            borderColor: 'var(--border-ink)',
-            backgroundColor: 'var(--bg-inset)',
-          }}
-        >
+        {/* Synced GitHub Stats (rounded pill capsules) */}
+        <div className="mt-5 grid grid-cols-3 gap-2">
           {PROFILE.stats.map((stat) => (
-            <div key={stat.label} className="px-1.5 py-2.5 text-center">
+            <div
+              key={stat.label}
+              className="rounded-2xl border-2 px-1.5 py-2.5 text-center"
+              style={{
+                borderColor: 'var(--border-ink)',
+                backgroundColor: 'var(--bg-inset)',
+              }}
+            >
               <div
                 data-counter={stat.value}
-                className="font-mono text-[15px] font-semibold tabular-nums"
+                className="font-mono text-[15px] font-bold tabular-nums"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {stat.value}
               </div>
-              <div className="mt-0.5 text-xs leading-tight" style={{ color: 'var(--text-muted)' }}>
+              <div className="mt-0.5 text-[11px] leading-tight" style={{ color: 'var(--text-muted)' }}>
                 {stat.label}
               </div>
             </div>
