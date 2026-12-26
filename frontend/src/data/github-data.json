@@ -1,30 +1,30 @@
 {
   "username": "imChinmoy",
-  "syncedAt": "2026-12-25T13:12:32.965Z",
+  "syncedAt": "2026-12-26T12:34:31.706Z",
   "profileUrl": "https://github.com/imChinmoy",
-  "publicRepos": 30,
+  "publicRepos": 31,
   "followers": 4,
-  "totalLastYear": 261,
-  "currentStreak": 3,
+  "totalLastYear": 265,
+  "currentStreak": 4,
   "longestStreak": 7,
   "languages": [
     {
+      "name": "TypeScript",
+      "repos": 6,
+      "percent": 29,
+      "color": "#2B5CFF"
+    },
+    {
       "name": "Dart",
       "repos": 6,
-      "percent": 31,
+      "percent": 25,
       "color": "#00B4AB"
     },
     {
       "name": "JavaScript",
       "repos": 6,
-      "percent": 26,
+      "percent": 25,
       "color": "#FFD23F"
-    },
-    {
-      "name": "TypeScript",
-      "repos": 5,
-      "percent": 22,
-      "color": "#2B5CFF"
     },
     {
       "name": "HTML",
@@ -40,6 +40,11 @@
     }
   ],
   "repoLinks": {
+    "fr4m3": {
+      "url": "https://github.com/imChinmoy/FR4M3",
+      "stars": 0,
+      "forks": 0
+    },
     "me": {
       "url": "https://github.com/imChinmoy/me",
       "stars": 0,
@@ -2041,6 +2046,11 @@
       "date": "2026-12-25",
       "count": 1,
       "level": 1
+    },
+    {
+      "date": "2026-12-26",
+      "count": 4,
+      "level": 2
     }
   ]
 }
