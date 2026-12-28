@@ -1,11 +1,11 @@
 {
   "username": "imChinmoy",
-  "syncedAt": "2026-12-27T12:46:25.449Z",
+  "syncedAt": "2026-12-28T15:45:13.903Z",
   "profileUrl": "https://github.com/imChinmoy",
   "publicRepos": 31,
   "followers": 4,
-  "totalLastYear": 268,
-  "currentStreak": 4,
+  "totalLastYear": 266,
+  "currentStreak": 1,
   "longestStreak": 7,
   "languages": [
     {
@@ -2021,6 +2021,11 @@
       "date": "2026-12-27",
       "count": 0,
       "level": 0
+    },
+    {
+      "date": "2026-12-28",
+      "count": 3,
+      "level": 1
     }
   ]
 }
