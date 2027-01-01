@@ -1,43 +1,24 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chinmoy — Developer Portfolio &amp; AskMyBot</title>
+    <title>CHINMOY. // Full-Stack &amp; Mobile Engineer</title>
     <meta
       name="description"
-      content="Portfolio of Chinmoy Senapoti — Full-Stack, Backend & Mobile Engineer. Explore Kairos, OrderUp, Ixia, and Irys, or ask AskMyBot for technical and role details."
+      content="Portfolio of Chinmoy Senapoti — Full-Stack, Backend & Mobile Engineer. Explore Kairos, OrderUp, Ixia, Irys, and AskMyBot."
     />
-    <meta name="theme-color" content="#f4efe2" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" data-dynamic-favicon="true" />
+    <meta name="theme-color" content="#0A0D14" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg" data-dynamic-favicon="true" />
     <link rel="alternate icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/avatar.webp" type="image/webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('portfolio-theme');
-          var theme = saved === 'dark' || saved === 'light' || saved === 'blue'
-            ? saved
-            : 'light';
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          var metaColors = { light: '#f4efe2', dark: '#0e1116', blue: '#061428' };
-          if (meta) meta.setAttribute('content', metaColors[theme]);
-          var icon = document.querySelector('link[data-dynamic-favicon]');
-          if (icon && saved) {
-            icon.setAttribute('href', '/favicon-' + theme + '.svg?v=' + theme);
-          }
-        } catch (e) {}
-      })();
-    </script>
   </head>
   <body>
     <div id="root"></div>

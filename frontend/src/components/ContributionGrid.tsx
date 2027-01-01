@@ -1,7 +1,6 @@
 import { ExternalLink, RefreshCw } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import githubData from '../data/github-data.json';
-import { fadeUp, useGSAP } from '../lib/motion';
 
 interface DayCell {
   date: string;
@@ -14,15 +13,6 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 export function ContributionGrid() {
   const [hovered, setHovered] = useState<DayCell | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
-
-  useGSAP(
-    () => {
-      if (!sectionRef.current) return;
-      fadeUp(sectionRef.current, { y: 24, trigger: sectionRef.current, start: 'top 88%' });
-    },
-    { scope: sectionRef }
-  );
 
   const { columns, monthLabels, syncedLabel } = useMemo(() => {
     const raw = githubData.contributions ?? [];
@@ -46,7 +36,6 @@ export function ContributionGrid() {
       };
     });
 
-    // Align first column to Sunday like GitHub's native heatmap
     const [sy, sm, sd] = parsed[0].date.split('-').map(Number);
     const startDayOfWeek = new Date(sy, sm - 1, sd).getDay();
     const padded: (DayCell | null)[] = [
@@ -80,31 +69,21 @@ export function ContributionGrid() {
 
   return (
     <section
-      ref={sectionRef}
       id="github-activity"
-      className="brutal-card-quiet p-4 sm:p-5"
+      className="studio-card p-5 sm:p-6"
       aria-labelledby="github-heatmap-heading"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="github-heatmap-heading"
-              className="text-[15px] font-bold"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              GitHub activity
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="github-heatmap-heading" className="text-base font-bold text-white">
+              GitHub Activity
             </h2>
             <a
               href={githubData.profileUrl}
               target="_blank"
               rel="noreferrer"
-              className="brutal-focus inline-flex items-center gap-1 rounded-[4px] border-[1.5px] px-2 py-0.5 font-mono text-xs hover:underline"
-              style={{
-                backgroundColor: 'var(--bg-inset)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
-              }}
+              className="studio-chip studio-chip-interactive studio-focus py-1"
             >
               <span>@{githubData.username}</span>
               <ExternalLink className="h-3 w-3" strokeWidth={2} />
@@ -117,29 +96,25 @@ export function ContributionGrid() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <span
-            className="inline-flex items-center gap-1 font-mono text-xs"
+            className="inline-flex items-center gap-1.5 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
-            title="Updated daily via .github/workflows/sync-github.yml"
           >
             <RefreshCw className="h-3 w-3" strokeWidth={2} />
             <span>CI synced · {syncedLabel}</span>
           </span>
 
           <div
-            className="flex items-center gap-1 font-mono text-xs"
+            className="flex items-center gap-1.5 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
           >
             <span>Less</span>
             {([0, 1, 2, 3, 4] as const).map((lvl) => (
               <span
                 key={lvl}
-                className="h-2.5 w-2.5 rounded-[2px] border"
-                style={{
-                  backgroundColor: levelColorVar(lvl),
-                  borderColor: 'var(--border-subtle)',
-                }}
+                className="h-2.5 w-2.5 rounded-[3px]"
+                style={{ backgroundColor: levelColorVar(lvl) }}
                 aria-hidden="true"
               />
             ))}
@@ -148,14 +123,13 @@ export function ContributionGrid() {
         </div>
       </div>
 
-      <div className="custom-scroll mt-3.5 overflow-x-auto pb-1">
+      <div className="custom-scroll mt-4 overflow-x-auto pb-1">
         <div className="inline-block min-w-max">
-          {/* Month axis */}
-          <div className="mb-1.5 grid grid-flow-col gap-[3px]">
+          <div className="mb-1.5 grid grid-flow-col gap-[4px]">
             {monthLabels.map((label, idx) => (
               <span
                 key={idx}
-                className="w-[11px] font-mono text-xs leading-none"
+                className="w-[12px] font-mono text-[10px] leading-none"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {label}
@@ -163,15 +137,14 @@ export function ContributionGrid() {
             ))}
           </div>
 
-          {/* 53-week GitHub matrix */}
           <div
-            className="grid grid-flow-col gap-[3px]"
+            className="grid grid-flow-col gap-[4px]"
             onMouseLeave={() => setHovered(null)}
             role="img"
             aria-label={`GitHub contribution heatmap for ${githubData.username}`}
           >
             {columns.map((week, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-[3px]">
+              <div key={wIdx} className="grid grid-rows-7 gap-[4px]">
                 {week.map((day, dIdx) =>
                   day ? (
                     <button
@@ -180,17 +153,15 @@ export function ContributionGrid() {
                       onMouseEnter={() => setHovered(day)}
                       onFocus={() => setHovered(day)}
                       aria-label={`${day.count} contributions on ${day.dateLabel}`}
-                      className="h-[11px] w-[11px] cursor-pointer rounded-[2px] border transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1"
+                      className="h-[12px] w-[12px] cursor-pointer rounded-[3px] transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1"
                       style={{
                         backgroundColor: levelColorVar(day.level),
-                        borderColor:
-                          hovered?.date === day.date
-                            ? 'var(--border-ink)'
-                            : 'var(--border-subtle)',
+                        outline:
+                          hovered?.date === day.date ? '1px solid var(--accent-lime)' : 'none',
                       }}
                     />
                   ) : (
-                    <span key={`empty-${wIdx}-${dIdx}`} className="h-[11px] w-[11px]" />
+                    <span key={`empty-${wIdx}-${dIdx}`} className="h-[12px] w-[12px]" />
                   )
                 )}
               </div>

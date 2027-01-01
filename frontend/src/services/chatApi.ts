@@ -1,3 +1,5 @@
+import githubData from '../data/github-data.json';
+import leetcodeData from '../data/leetcode-data.json';
 import {
   EXPERIENCE,
   PROFILE,
@@ -83,16 +85,16 @@ function buildPipeline(
 ): PipelineStep[] {
   const isQdrant = retrievalBackend === 'qdrant-hybrid';
   return [
-    { id: 'query', label: 'Query Parse', detail: 'Intent + history window' },
+    { id: 'query', label: 'Query Parse', detail: 'Intent + format rules' },
     {
       id: 'retrieve',
-      label: isQdrant ? 'Qdrant Hybrid RAG' : mode === 'live-fastapi' ? 'Lexical RAG' : 'Local RAG Sim',
+      label: isQdrant ? 'Qdrant Hybrid RAG' : mode === 'live-fastapi' ? 'Lexical RAG' : 'Local RAG Engine',
       detail: `${sourceCount} grounded chunk${sourceCount === 1 ? '' : 's'}`,
     },
     {
       id: 'model',
-      label: mode === 'live-fastapi' ? 'Groq LLM' : 'Resume Retriever',
-      detail: model || (mode === 'live-fastapi' ? 'openai/gpt-oss-120b' : 'Backend offline'),
+      label: mode === 'live-fastapi' ? 'Groq LLM' : 'Role-Fit Evaluator',
+      detail: model || (mode === 'live-fastapi' ? 'openai/gpt-oss-120b' : 'In-browser fallback'),
     },
     { id: 'cite', label: 'Citations', detail: 'Verified profile refs' },
   ];
@@ -139,16 +141,370 @@ export function getInitialBotMessage(): ChatMessageRecord {
   return {
     id: 'welcome-msg',
     role: 'assistant',
-    content: "Ask me about Chinmoy's projects, internship, skills, or how to reach him.",
+    content:
+      "Ask me about Chinmoy's projects, internship, LeetCode/GitHub stats, or test me with role-fit questions like \"is he qualified for a system engineer role? yes or no only\".",
     timestamp: nowTime(),
     mode: 'demo-rag',
     latencyMs: 0,
   };
 }
 
-function retrieveLocalResponse(query: string): { answer: string; sources: SourceCitation[] } {
-  const q = query.toLowerCase();
+interface RoleFitRule {
+  label: string;
+  terms: string[];
+  qualified: 'yes' | 'partial' | 'no';
+  reasons: string[];
+  source: SourceCitation;
+}
+
+const ROLE_FIT_RULES: RoleFitRule[] = [
+  {
+    label: 'System Engineer / Systems Engineer',
+    terms: ['system engineer', 'systems engineer', 'system design', 'systems dev', 'platform engineer'],
+    qualified: 'yes',
+    reasons: [
+      'Designed offline-first architectures with idempotent sync queues (Kairos — 28 REST APIs, JWT/RBAC, Zod, rate limiting, audit logs).',
+      'Built low-level offline BLE GATT networking on Android (Irys — 4-characteristic service, 24h TTL, 35 unit tests).',
+      'Architected a 12-package pnpm monorepo AI coding agent with AbortSignal safety and secret filtering (Ixia — 40 Vitest files).',
+    ],
+    source: {
+      id: 'src-fit-systems',
+      label: 'projects/architecture-summary.md',
+      section: 'Projects',
+      snippet: 'Kairos (API gateway + idempotency), Irys (BLE GATT), Ixia (12-pkg monorepo), System Design & DSA fundamentals.',
+      score: 0.96,
+    },
+  },
+  {
+    label: 'Backend Engineer',
+    terms: ['backend', 'back end', 'back-end', 'api developer', 'node developer', 'server'],
+    qualified: 'yes',
+    reasons: [
+      'Integrated 60+ production REST endpoints plus SSE/FCM real-time channels and idempotent Razorpay payments at Nirvighna Services.',
+      'Built Node.js/TypeScript/Express gateways with JWT rotation, RBAC, Zod validation, MongoDB, PostgreSQL, Redis, and Socket.IO.',
+      'Verified auth and API routes with Jest + Supertest (17 test cases) and OpenAPI/Swagger docs.',
+    ],
+    source: {
+      id: 'src-fit-backend',
+      label: 'resumes/fullstack.pdf',
+      section: 'Resume · Full-Stack',
+      snippet: 'Node.js, Express, TypeScript, REST APIs, JWT/RBAC, Socket.IO, SSE, MongoDB, PostgreSQL, Redis.',
+      score: 0.97,
+    },
+  },
+  {
+    label: 'Full-Stack Engineer / Software Engineer (SWE / SDE)',
+    terms: [
+      'full stack',
+      'full-stack',
+      'fullstack',
+      'software engineer',
+      'software developer',
+      'swe',
+      'sde',
+      'web developer',
+      'product engineer',
+      'intern',
+      'junior',
+      'entry level',
+      'fresher',
+    ],
+    qualified: 'yes',
+    reasons: [
+      'Shipped 2 production apps during internship at Nirvighna Services plus 4 complete end-to-end projects.',
+      'Full web + API + mobile fluency: React, Next.js, TypeScript, Node.js, PostgreSQL, MongoDB, Flutter, Kotlin.',
+      `Consistent shipping track record: ${githubData.publicRepos} public repos, ${githubData.totalLastYear} GitHub contributions, and ${leetcodeData.totalSolved} LeetCode problems solved.`,
+    ],
+    source: {
+      id: 'src-fit-swe',
+      label: 'resumes/fullstack.pdf · Overview',
+      section: 'Profile',
+      snippet: '2 production apps, 4 shipped projects, B.Tech CS @ AKGEC ’28.',
+      score: 0.98,
+    },
+  },
+  {
+    label: 'Mobile / Flutter / Android Engineer',
+    terms: ['mobile', 'flutter', 'android', 'dart', 'kotlin', 'compose', 'app developer'],
+    qualified: 'yes',
+    reasons: [
+      'Production Flutter experience across KaamDhanda and KaamDhanda Partner (migrated Provider → Riverpod 2.x, 15+ screens, Maps, Razorpay, Crashlytics).',
+      'Built OrderUp (11-module, 115-Dart-file Flutter app) and Kairos (offline Hive replay queue).',
+      'Native Android mastery in Irys: 98 Kotlin files, Jetpack Compose, MVVM, Hilt DI, Room, and BLE GATT.',
+    ],
+    source: {
+      id: 'src-fit-mobile',
+      label: 'resumes/mobile.pdf',
+      section: 'Resume · Mobile',
+      snippet: 'Flutter, Dart, Riverpod, Kotlin, Jetpack Compose, Hilt, Room, BLE, Firebase.',
+      score: 0.98,
+    },
+  },
+  {
+    label: 'Frontend Engineer',
+    terms: ['frontend', 'front end', 'front-end', 'react developer', 'ui engineer', 'ui developer'],
+    qualified: 'yes',
+    reasons: [
+      'Strong React, Next.js, TypeScript, Tailwind CSS, and GSAP motion engineering experience.',
+      'Built responsive, multi-view interactive interfaces (including this studio portal and AskMyBot console).',
+    ],
+    source: {
+      id: 'src-fit-fe',
+      label: 'resumes/fullstack.pdf · Frontend',
+      section: 'Skills',
+      snippet: 'React, Next.js, HTML5, CSS3, Tailwind CSS, TypeScript.',
+      score: 0.92,
+    },
+  },
+  {
+    label: 'AI / LLM Application Engineer',
+    terms: ['ai engineer', 'llm', 'rag', 'agent', 'genai', 'gen ai', 'prompt engineer'],
+    qualified: 'yes',
+    reasons: [
+      'Built Ixia — a 12-package terminal AI coding agent streaming from Groq with tool schemas, AbortSignal cancellation, and secret filtering.',
+      'Built AskMyBot — a FastAPI + Qdrant Hybrid RAG backend with grounded source citations and LoRA fine-tuning pipeline.',
+    ],
+    source: {
+      id: 'src-fit-ai',
+      label: 'projects/ixia+askmybot.md',
+      section: 'Projects',
+      snippet: 'Ixia (12-package terminal AI agent, 40 Vitest files) + AskMyBot (FastAPI + Qdrant RAG).',
+      score: 0.94,
+    },
+  },
+  {
+    label: 'DevOps / SRE / Cloud Infrastructure',
+    terms: ['devops', 'sre', 'site reliability', 'kubernetes', 'k8s', 'terraform', 'aws architect', 'infra'],
+    qualified: 'partial',
+    reasons: [
+      'Has practical Docker, GitHub Actions CI/CD, rate limiting, logging, and automated testing experience.',
+      'Does not list production Kubernetes, Terraform, or multi-region AWS/GCP SRE ownership yet — best suited as junior/backend with DevOps exposure.',
+    ],
+    source: {
+      id: 'src-fit-devops',
+      label: 'resumes/fullstack.pdf · Tools',
+      section: 'Skills',
+      snippet: 'Git, GitHub Actions, Docker, CI/CD, Jest, Vitest.',
+      score: 0.85,
+    },
+  },
+  {
+    label: 'ML Research Scientist / Data Scientist',
+    terms: ['data scientist', 'ml researcher', 'deep learning researcher', 'computer vision', 'pytorch'],
+    qualified: 'no',
+    reasons: [
+      'Chinmoy builds applied AI/LLM tooling (Ixia, FastAPI + Qdrant RAG) rather than training foundation models or conducting ML research.',
+    ],
+    source: {
+      id: 'src-fit-ml',
+      label: 'resumes/fullstack.pdf · Scope',
+      section: 'Profile',
+      snippet: 'Applied AI engineering (RAG & terminal agents), not academic ML research.',
+      score: 0.82,
+    },
+  },
+  {
+    label: 'Non-Software / Unrelated Role',
+    terms: [
+      'doctor',
+      'surgeon',
+      'nurse',
+      'civil engineer',
+      'mechanical engineer',
+      'electrical engineer',
+      'accountant',
+      'ca ',
+      'lawyer',
+      'pilot',
+      'chef',
+      'teacher',
+      'sales',
+      'marketing',
+      'hr ',
+      'recruiter',
+      'ios swift',
+      'swift developer',
+      'embedded firmware',
+      'rust kernel',
+      'c kernel',
+    ],
+    qualified: 'no',
+    reasons: [
+      'Outside Chinmoy’s software engineering background (Full-Stack, Backend, Flutter/Android, and applied AI tooling).',
+    ],
+    source: {
+      id: 'src-fit-no',
+      label: 'profile/scope.md',
+      section: 'Profile',
+      snippet: 'B.Tech CS @ AKGEC ’28 — Full-Stack, Backend, Mobile, and AI tooling.',
+      score: 0.9,
+    },
+  },
+];
+
+function isYesNoOnlyConstraint(q: string): boolean {
+  return (
+    /yes\s*(or|\/)\s*no\s*(only|just)?/i.test(q) ||
+    /only\s*yes\s*(or|\/)\s*no/i.test(q) ||
+    /answer\s*(in|with)?\s*(one word|yes or no|y\/n)/i.test(q) ||
+    /\by\/n\b/i.test(q)
+  );
+}
+
+function isQualificationQuestion(q: string): boolean {
+  return (
+    /(qualified|good fit|suitable|eligible|hire|ready for|right for|fit for|capable|can he|should we|would he|recommend|match for|good at)/i.test(
+      q
+    ) || isYesNoOnlyConstraint(q)
+  );
+}
+
+function evaluateRoleFit(rawQuery: string): { answer: string; sources: SourceCitation[] } | null {
+  const q = rawQuery.toLowerCase();
+  if (!isQualificationQuestion(q)) return null;
+
+  const yesNoOnly = isYesNoOnlyConstraint(q);
+  const shortOnly = /\b(short|brief|tldr|tl;dr|concise|one line|1 line|quick)\b/i.test(q);
+
+  for (const rule of ROLE_FIT_RULES) {
+    if (rule.terms.some((t) => q.includes(t))) {
+      const verdict =
+        rule.qualified === 'yes' ? 'Yes' : rule.qualified === 'no' ? 'No' : 'Partially';
+
+      if (yesNoOnly) {
+        return {
+          answer: verdict === 'Partially' ? 'Partially (strong foundation, limited infra depth).' : verdict,
+          sources: [rule.source],
+        };
+      }
+
+      if (shortOnly) {
+        return {
+          answer: `${verdict} — ${rule.reasons[0]}`,
+          sources: [rule.source],
+        };
+      }
+
+      const lead =
+        rule.qualified === 'yes'
+          ? `Yes — Chinmoy is a strong fit for a **${rule.label}** role.`
+          : rule.qualified === 'partial'
+            ? `Partially — Chinmoy has solid overlap for **${rule.label}**, with a couple of gaps worth noting:`
+            : `No — Chinmoy is not the right fit for **${rule.label}**.`;
+
+      return {
+        answer: [lead, ...rule.reasons.map((r) => `• ${r}`)].join('\n'),
+        sources: [rule.source],
+      };
+    }
+  }
+
+  // Generic yes/no question without a matched role
+  if (yesNoOnly) {
+    return {
+      answer: 'Yes, for Full-Stack, Backend, Systems, Flutter/Android, or AI-tooling engineering roles.',
+      sources: [
+        {
+          id: 'src-generic-fit',
+          label: 'profile/index.md',
+          section: 'Profile',
+          snippet: `${PROFILE.role} — ${PROFILE.subline}`,
+          score: 0.85,
+        },
+      ],
+    };
+  }
+
+  return null;
+}
+
+function retrieveLocalResponse(
+  query: string,
+  history: ChatMessageRecord[] = []
+): { answer: string; sources: SourceCitation[] } {
+  const q = query.toLowerCase().trim();
   const has = (terms: string[]) => terms.some((t) => q.includes(t));
+
+  // Follow-up awareness using short-term in-memory history
+  if (/^(why|explain|elaborate|tell me more|details|proof|how so|give reasons)\??$/.test(q)) {
+    const prevUser = [...history]
+      .reverse()
+      .find((m) => m.role === 'user' && m.content.trim().toLowerCase() !== q);
+    if (prevUser) {
+      const followRole = evaluateRoleFit(prevUser.content.replace(/yes\s*(or|\/)\s*no(\s*only)?/gi, ''));
+      if (followRole) return followRole;
+    }
+  }
+
+  // Role-fit & constrained yes/no evaluator FIRST
+  const fitMatch = evaluateRoleFit(query);
+  if (fitMatch) return fitMatch;
+
+  // LeetCode / DSA / Competitive programming
+  if (has(['leetcode', 'dsa', 'problem', 'cp', 'competitive', 'streak', 'coding stats'])) {
+    return {
+      answer: [
+        `LeetCode (@${leetcodeData.username || 'Itschinmoy'}):`,
+        `• Total solved: **${leetcodeData.totalSolved}** (Easy ${leetcodeData.easySolved} · Medium ${leetcodeData.mediumSolved} · Hard ${leetcodeData.hardSolved})`,
+        `• Last year submissions: **${leetcodeData.totalLastYear}** across **${leetcodeData.totalActiveDays}** active days`,
+        `• Longest streak: **${leetcodeData.longestStreak} days**`,
+        leetcodeData.profileUrl ? `• Profile: ${leetcodeData.profileUrl}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      sources: [
+        {
+          id: 'src-leetcode',
+          label: 'data/leetcode-data.json',
+          section: 'Profile',
+          snippet: `${leetcodeData.totalSolved} solved (${leetcodeData.easySolved}E / ${leetcodeData.mediumSolved}M / ${leetcodeData.hardSolved}H), ${leetcodeData.longestStreak}d streak.`,
+          score: 0.98,
+        },
+      ],
+    };
+  }
+
+  // GitHub stats
+  if (has(['github stat', 'contributions', 'commits', 'repos count', 'public repo'])) {
+    return {
+      answer: [
+        `GitHub (@${githubData.username}):`,
+        `• **${githubData.publicRepos}** public repositories`,
+        `• **${githubData.totalLastYear}** contributions over the last year (longest streak **${githubData.longestStreak}d**)`,
+        `• Top languages: ${PROFILE.languages.map((l) => `${l.name} ${l.percent}%`).join(' · ')}`,
+        `• Profile: ${PROFILE.githubUrl}`,
+      ].join('\n'),
+      sources: [
+        {
+          id: 'src-gh',
+          label: 'data/github-data.json',
+          section: 'Profile',
+          snippet: `${githubData.publicRepos} public repos, ${githubData.totalLastYear} contributions.`,
+          score: 0.97,
+        },
+      ],
+    };
+  }
+
+  // Availability / location / joining / graduation
+  if (has(['available', 'join', 'notice', 'remote', 'relocate', 'location', 'where is he', 'city', 'india', 'noida', 'salary', 'ctc'])) {
+    return {
+      answer: [
+        `Chinmoy is based in **${PROFILE.location}** and currently **${PROFILE.status}** for internships and engineering roles.`,
+        `• Education: ${PROFILE.education.degree} at ${PROFILE.education.school} (${PROFILE.education.graduation}).`,
+        `• Best way to discuss availability, compensation, or remote/onsite logistics: message him directly via the **Contact** tab or email \`${PROFILE.email}\`.`,
+      ].join('\n'),
+      sources: [
+        {
+          id: 'src-avail',
+          label: 'profile/contact.md',
+          section: 'Profile',
+          snippet: `${PROFILE.status} · ${PROFILE.location} · ${PROFILE.education.graduation}`,
+          score: 0.94,
+        },
+      ],
+    };
+  }
 
   // Project-specific deep dives
   if (has(['kairos', 'oil spill', 'sih', 'ntro', 'inspection'])) {
@@ -303,7 +659,7 @@ function retrieveLocalResponse(query: string): { answer: string; sources: Source
   if (has(['compare', 'versus', 'vs', 'difference', 'two resume', 'both resume'])) {
     return {
       answer: [
-        'Chinmoy maintains two distinct engineering tracks (both viewable via the Resume PDF buttons in the sidebar):',
+        'Chinmoy maintains two distinct engineering tracks (both viewable via the CV menu):',
         '• Full-Stack & Backend: Node.js, Express, TypeScript, REST APIs (JWT, RBAC, Zod), Socket.IO, SSE, React, Next.js, MongoDB, PostgreSQL, Redis, Docker, and CI/CD.',
         '• Mobile & Android: Flutter, Dart, Riverpod, BLoC, GoRouter, Hive offline-first sync, Kotlin, Jetpack Compose, MVVM, Hilt, Room, BLE, Firebase, Google Maps, and Razorpay.',
         '',
@@ -385,6 +741,26 @@ function retrieveLocalResponse(query: string): { answer: string; sources: Source
     };
   }
 
+  // Best / strongest project
+  if (has(['best project', 'strongest project', 'favorite project', 'top project', 'flagship'])) {
+    return {
+      answer: [
+        'For backend/systems roles, **Kairos** is the strongest flagship (28 REST APIs, JWT/RBAC, idempotency keys, offline Hive replay, 17 Jest/Supertest tests).',
+        'For AI/tooling roles, **Ixia** stands out (12-package pnpm monorepo, Groq streaming, tool schemas, 40 Vitest files).',
+        'For native mobile, **Irys** shows deep Android systems skill (98 Kotlin files, Compose, Hilt, Room, BLE GATT).',
+      ].join('\n'),
+      sources: [
+        {
+          id: 'src-best',
+          label: 'projects/highlights.md',
+          section: 'Projects',
+          snippet: 'Kairos (systems/backend), Ixia (AI agent), Irys (BLE Android).',
+          score: 0.95,
+        },
+      ],
+    };
+  }
+
   // Education, contact, resume, hiring
   if (has(['edu', 'college', 'degree', 'akgec', 'graduate', 'contact', 'email', 'phone', 'reach', 'hire', 'resume', 'pdf', 'linkedin', 'github'])) {
     return {
@@ -394,9 +770,10 @@ function retrieveLocalResponse(query: string): { answer: string; sources: Source
         'Direct links & contact:',
         `• Email: ${PROFILE.email}`,
         `• Phone: ${PROFILE.phone}`,
-        `• GitHub: ${PROFILE.githubUrl} (${PROFILE.stats[0].value} public repos · ${PROFILE.stats[1].value} contributions in the last year)`,
+        `• GitHub: ${PROFILE.githubUrl} (${PROFILE.stats[0].value} public repos · ${PROFILE.stats[1].value} contributions)`,
+        `• LeetCode: ${leetcodeData.profileUrl || 'Itschinmoy'} (${leetcodeData.totalSolved} solved · ${leetcodeData.longestStreak}d streak)`,
         `• LinkedIn: ${PROFILE.linkedinUrl}`,
-        '• Resumes: Click "Full-Stack PDF" or "Mobile PDF" in the sidebar to view or download.',
+        '• Use the **Contact** tab to send a direct message right inside the portal.',
       ].join('\n'),
       sources: [
         {
@@ -446,13 +823,30 @@ function retrieveLocalResponse(query: string): { answer: string; sources: Source
     };
   }
 
+  // Greetings / small talk
+  if (/^(hi|hello|hey|yo|sup|namaste|hola|good\s*(morning|afternoon|evening))\b/.test(q)) {
+    return {
+      answer:
+        "Hey. Ask me anything about Chinmoy — his projects (Kairos, OrderUp, Ixia, Irys), Nirvighna internship, LeetCode/GitHub stats, or role-fit questions like \"is he qualified for a system engineer role? yes or no only\".",
+      sources: [
+        {
+          id: 'src-greet',
+          label: 'profile/index.md',
+          section: 'Profile',
+          snippet: `${PROFILE.name} — ${PROFILE.role}`,
+          score: 0.9,
+        },
+      ],
+    };
+  }
+
   // Smart fallback
   return {
     answer: [
-      `I don’t have a direct keyword match for "${query.trim()}", so here’s a quick map of what I can answer deeply:`,
-      '• Experience: Nirvighna Services intern (2 production apps, 60+ APIs) & Blockchain Research Lab at AKGEC (BLOCKVERSE, BRL NEXUS).',
-      '• Projects: Kairos (SIH 2026 NTRO), OrderUp (payments + Socket.IO), Ixia (12-package terminal AI agent), Irys (offline BLE Android app).',
-      '• Skills & Fit: Full-Stack vs Mobile comparison, testing/reliability habits, soft skills, education (AKGEC ’28), and contact info.',
+      `I don’t have a direct match for "${query.trim()}", so here’s what I can answer precisely:`,
+      '• Role-fit & yes/no checks: e.g. "is he qualified for system engineer role? yes or no only"',
+      '• Experience & Stats: Nirvighna Services intern, Blockchain Research Lab, GitHub & LeetCode stats.',
+      '• Projects: Kairos (SIH 2026), OrderUp, Ixia (terminal AI agent), and Irys (offline BLE Android).',
     ].join('\n'),
     sources: [
       {
@@ -514,11 +908,11 @@ export async function sendChatMessage(
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    // Fall back cleanly to local grounded demo retrieval when backend is offline.
+    // Fall back cleanly to local role-fit & RAG engine when backend is offline.
   }
 
   await new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(resolve, 420);
+    const timer = window.setTimeout(resolve, 360);
     if (signal) {
       signal.addEventListener(
         'abort',
@@ -531,7 +925,7 @@ export async function sendChatMessage(
     }
   });
 
-  const { answer, sources } = retrieveLocalResponse(message);
+  const { answer, sources } = retrieveLocalResponse(message, history);
   return {
     answer,
     sources,

@@ -13,9 +13,11 @@ import {
   User,
 } from 'lucide-react';
 import {
+  type Dispatch,
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
+  type SetStateAction,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -43,22 +45,37 @@ import {
   sendChatMessage,
 } from '../services/chatApi';
 import { RiveSlot } from './rive/RiveSlot';
+import { HoldToConfirmButton, MagneticButton } from './ui/TactileUI';
+
+export interface SharedChatState {
+  messages: ChatMessageRecord[];
+  setMessages: Dispatch<SetStateAction<ChatMessageRecord[]>>;
+  pipeline: PipelineStep[];
+  setPipeline: Dispatch<SetStateAction<PipelineStep[]>>;
+  lastMode: 'demo-rag' | 'live-fastapi';
+  setLastMode: Dispatch<SetStateAction<'demo-rag' | 'live-fastapi'>>;
+  selectedSource: SourceCitation | null;
+  setSelectedSource: Dispatch<SetStateAction<SourceCitation | null>>;
+}
 
 interface AskMyBotProps {
+  chatState: SharedChatState;
   queuedPrompt: { id: number; text: string } | null;
   onQueuedPromptHandled: () => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
   onOpenResume: (id: ResumeDocument['id']) => void;
+  compact?: boolean;
+  hideSectionHeading?: boolean;
+  onOpenFullConsole?: () => void;
 }
 
-const DEFAULT_PIPELINE: PipelineStep[] = [
+export const DEFAULT_PIPELINE: PipelineStep[] = [
   { id: 'query', label: 'Query Parse', detail: 'Intent + history' },
   { id: 'retrieve', label: 'RAG Retriever', detail: 'Resume + repo chunks' },
   { id: 'model', label: 'Groq LLM', detail: 'openai/gpt-oss-120b' },
   { id: 'cite', label: 'Citations', detail: 'Verified refs' },
 ];
 
-// Single concise row of 5 suggestions — no duplicate card wall
 const QUICK_PROMPTS = [
   { label: 'Internship', prompt: 'Tell me about Chinmoy’s internship at Nirvighna Services.' },
   { label: 'Kairos', prompt: 'Break down the Kairos project (SIH 2026) in detail.' },
@@ -72,7 +89,7 @@ function renderInlineFormatted(line: string) {
   return tokens.map((tok, i) => {
     if (tok.startsWith('**') && tok.endsWith('**')) {
       return (
-        <strong key={i} className="font-bold">
+        <strong key={i} className="font-bold text-white">
           {tok.slice(2, -2).replace(/`/g, '')}
         </strong>
       );
@@ -81,10 +98,11 @@ function renderInlineFormatted(line: string) {
       return (
         <code
           key={i}
-          className="rounded-[3px] border px-1 py-0.5 font-mono text-xs"
+          className="rounded-md border px-1.5 py-0.5 font-mono text-xs"
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'rgba(255, 255, 255, 0.06)',
+            borderColor: 'var(--border-strong)',
+            color: 'var(--accent-lime)',
           }}
         >
           {tok.slice(1, -1)}
@@ -101,16 +119,14 @@ function FormattedMessage({ content }: { content: string }) {
     <div className="flex flex-col gap-1.5 break-words">
       {lines.map((raw, idx) => {
         const line = raw.trimEnd();
-        if (!line.trim()) {
-          return <div key={idx} className="h-1" />;
-        }
+        if (!line.trim()) return <div key={idx} className="h-1" />;
         const bulletMatch = line.match(/^\s*[-*•]\s+(.*)$/);
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2.5">
               <span
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-[1px]"
-                style={{ backgroundColor: 'currentColor', opacity: 0.7 }}
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: 'var(--accent-lime)' }}
                 aria-hidden="true"
               />
               <span className="min-w-0 flex-1">{renderInlineFormatted(bulletMatch[1])}</span>
@@ -171,7 +187,7 @@ function TypingDots() {
     () => {
       if (prefersReducedMotion()) return;
       gsap.to('[data-typing-dot]', {
-        y: -5,
+        y: -4,
         duration: 0.34,
         stagger: 0.1,
         repeat: -1,
@@ -183,13 +199,13 @@ function TypingDots() {
   );
 
   return (
-    <span ref={dotsRef} className="inline-flex items-center gap-1" aria-hidden="true">
+    <span ref={dotsRef} className="inline-flex items-center gap-1.5" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
           data-typing-dot
           className="h-2 w-2 rounded-full"
-          style={{ backgroundColor: 'var(--text-primary)' }}
+          style={{ backgroundColor: 'var(--accent-lime)' }}
         />
       ))}
     </span>
@@ -197,25 +213,36 @@ function TypingDots() {
 }
 
 export function AskMyBot({
+  chatState,
   queuedPrompt,
   onQueuedPromptHandled,
   composerRef,
   onOpenResume,
+  compact = false,
+  hideSectionHeading = false,
+  onOpenFullConsole,
 }: AskMyBotProps) {
-  const [messages, setMessages] = useState<ChatMessageRecord[]>(() => [getInitialBotMessage()]);
+  const {
+    messages,
+    setMessages,
+    pipeline,
+    setPipeline,
+    lastMode,
+    setLastMode,
+    selectedSource,
+    setSelectedSource,
+  } = chatState;
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [activeStage, setActiveStage] = useState<number>(-1);
-  const [pipeline, setPipeline] = useState<PipelineStep[]>(DEFAULT_PIPELINE);
   const [showDetails, setShowDetails] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [lastMode, setLastMode] = useState<'demo-rag' | 'live-fastapi'>('demo-rag');
-  const [selectedSource, setSelectedSource] = useState<SourceCitation | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [revealMsgId, setRevealMsgId] = useState<string | null>(null);
   const [isTalking, setIsTalking] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const handledQueuedIdRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -233,10 +260,10 @@ export function AskMyBot({
   useGSAP(
     () => {
       staggerIn('[data-suggestion-pill]', {
-        y: 10,
-        scale: 0.96,
-        stagger: 0.045,
-        duration: 0.28,
+        y: 8,
+        scale: 0.97,
+        stagger: 0.04,
+        duration: 0.25,
         trigger: '[data-suggestion-row]',
         start: 'top 92%',
       });
@@ -244,7 +271,6 @@ export function AskMyBot({
     { scope: sectionRef }
   );
 
-  // Detect live FastAPI + Qdrant backend automatically on mount
   useEffect(() => {
     let active = true;
     void checkBackendHealth().then((health) => {
@@ -280,6 +306,8 @@ export function AskMyBot({
 
   useEffect(() => {
     if (!queuedPrompt) return;
+    if (handledQueuedIdRef.current === queuedPrompt.id) return;
+    handledQueuedIdRef.current = queuedPrompt.id;
     const text = queuedPrompt.text;
     onQueuedPromptHandled();
     void submitPrompt(text);
@@ -407,32 +435,12 @@ export function AskMyBot({
     setIsTalking(false);
     setSelectedSource(null);
 
-    const reduced = prefersReducedMotion();
-    if (resetIconRef.current && !reduced) {
+    if (resetIconRef.current && !prefersReducedMotion()) {
       gsap.fromTo(
         resetIconRef.current,
         { rotation: 0 },
         { rotation: 360, duration: DURATION.base, ease: EASE.out, overwrite: 'auto' }
       );
-    }
-
-    const feed = scrollRef.current;
-    if (feed && messages.length > 1 && !reduced) {
-      gsap.to(feed.children, {
-        opacity: 0,
-        y: -8,
-        duration: 0.18,
-        stagger: 0.02,
-        ease: EASE.press,
-        onComplete: () => {
-          setMessages([getInitialBotMessage()]);
-          setRevealMsgId(null);
-          setPipeline(DEFAULT_PIPELINE);
-          gsap.set(feed.children, { clearProps: 'opacity,transform' });
-          composerRef.current?.focus();
-        },
-      });
-      return;
     }
 
     setMessages([getInitialBotMessage()]);
@@ -457,26 +465,54 @@ export function AskMyBot({
     <section
       ref={sectionRef}
       id="askmybot"
-      className="scroll-mt-20"
+      className="scroll-mt-24"
       aria-labelledby="askmybot-heading"
     >
-      <div ref={panelRef} className="brutal-spotlight overflow-hidden">
-        {/* Clean, minimal dynamic header */}
+      {!hideSectionHeading && (
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p
+              className="font-mono text-xs font-semibold uppercase tracking-[0.14em]"
+              style={{ color: 'var(--accent-lime)' }}
+            >
+              Interactive RAG Console
+            </p>
+            <h2
+              id="askmybot-heading"
+              className="font-marker marker-glow mt-1 text-3xl tracking-tight text-white sm:text-4xl"
+            >
+              AskMyBot
+            </h2>
+          </div>
+          <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+            Grounded on resumes &amp; shipped repos
+          </span>
+        </div>
+      )}
+
+      <div
+        ref={panelRef}
+        className="studio-card overflow-hidden"
+        style={{
+          borderColor: 'rgba(124, 255, 107, 0.22)',
+          boxShadow: '0 24px 60px -24px rgba(0, 0, 0, 0.78)',
+        }}
+      >
+        {/* Studio Console Header */}
         <div
-          className="flex items-center justify-between gap-3 border-b-2 px-4 py-3.5 sm:px-6"
+          className="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6"
           style={{
-            backgroundColor: 'var(--accent-secondary)',
-            color: 'var(--accent-secondary-ink)',
-            borderColor: 'var(--border-ink)',
+            backgroundColor: '#131823',
+            borderColor: 'var(--border-subtle)',
           }}
         >
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                borderColor: 'var(--border-ink)',
+                backgroundColor: 'rgba(124, 255, 107, 0.12)',
+                borderColor: 'rgba(124, 255, 107, 0.35)',
+                color: 'var(--accent-lime)',
               }}
               aria-hidden="true"
             >
@@ -488,88 +524,83 @@ export function AskMyBot({
                 inputValue={botRiveMode}
                 width={20}
                 height={20}
-                fallback={
-                  <Terminal
-                    className={`h-4 w-4 ${isLoading ? 'typing-bar' : ''}`}
-                    strokeWidth={2.2}
-                  />
-                }
+                fallback={<Terminal className="h-4 w-4" strokeWidth={2.2} />}
               />
             </span>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 id="askmybot-heading" className="font-mono text-sm font-bold tracking-tight sm:text-[15px]">
-                AskMyBot
-              </h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span className="font-mono text-sm font-bold text-white">askmybot // console</span>
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold"
                 style={{
-                  backgroundColor:
-                    lastMode === 'live-fastapi' ? 'var(--status-bg)' : 'var(--bg-surface)',
-                  color:
-                    lastMode === 'live-fastapi' ? 'var(--status-ink)' : 'var(--text-primary)',
-                  borderColor: 'var(--border-ink)',
+                  backgroundColor: 'rgba(124, 255, 107, 0.1)',
+                  borderColor: 'rgba(124, 255, 107, 0.32)',
+                  color: 'var(--accent-lime)',
                 }}
               >
                 <span
-                  className="status-breathe h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor:
-                      lastMode === 'live-fastapi' ? 'var(--status-dot)' : 'var(--accent-primary)',
-                  }}
+                  className="status-pulse h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: 'var(--accent-acid)' }}
                   aria-hidden="true"
                 />
-                {lastMode === 'live-fastapi' ? 'Live RAG' : 'Demo'}
+                {lastMode === 'live-fastapi' ? 'Live FastAPI RAG' : 'Demo Mode'}
               </span>
             </div>
           </div>
 
-          {/* Only 2 quiet circular utility controls */}
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleExpand}
-              aria-label={isExpanded ? 'Collapse chat height' : 'Expand chat height'}
-              title={isExpanded ? 'Standard height' : 'Expand height'}
-              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform hover:scale-105 active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                borderColor: 'var(--border-ink)',
-              }}
-            >
-              {isExpanded ? (
-                <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
-              )}
-            </button>
+            {onOpenFullConsole ? (
+              <button
+                type="button"
+                onClick={onOpenFullConsole}
+                aria-label="Open full AskMyBot console"
+                title="Open full console"
+                className="studio-chip studio-chip-interactive studio-focus py-1.5 text-[11px]"
+              >
+                <span>Expand</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleToggleExpand}
+                aria-label={isExpanded ? 'Collapse chat height' : 'Expand chat height'}
+                title={isExpanded ? 'Standard height' : 'Expand height'}
+                className="pill-btn pill-btn-dark studio-focus h-8 w-8 p-0"
+              >
+                {isExpanded ? (
+                  <Minimize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                )}
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={handleReset}
-              aria-label="Reset conversation"
-              title="Reset chat"
-              className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 transition-transform hover:scale-105 active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                borderColor: 'var(--border-ink)',
-              }}
-            >
-              <RotateCcw ref={resetIconRef} className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
+            <HoldToConfirmButton
+              compact
+              holdMs={700}
+              tone="danger"
+              idleLabel="Reset"
+              holdingLabel="Hold..."
+              confirmedLabel="Cleared"
+              ariaLabel="Hold to reset conversation"
+              title="Hold to reset chat"
+              icon={<RotateCcw ref={resetIconRef} className="h-3.5 w-3.5" strokeWidth={2} />}
+              onConfirm={handleReset}
+            />
           </div>
         </div>
 
-        {/* Focused conversation feed */}
+        {/* Message Feed */}
         <div
           ref={scrollRef}
           className={`custom-scroll flex flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5 ${
-            isExpanded
-              ? 'h-[520px]'
-              : hasConversation
-                ? 'max-h-[400px] min-h-[180px]'
-                : 'h-auto'
+            compact
+              ? 'h-[260px] sm:h-[290px]'
+              : isExpanded
+                ? 'h-[540px]'
+                : hasConversation
+                  ? 'h-[420px]'
+                  : 'h-[360px]'
           }`}
           style={{ backgroundColor: 'var(--bg-surface)' }}
           aria-live="polite"
@@ -583,35 +614,34 @@ export function AskMyBot({
                 className={`msg-enter flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
               >
                 <span
-                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
+                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
                   style={{
-                    backgroundColor: isUser ? 'var(--text-primary)' : 'var(--accent-secondary)',
-                    color: isUser ? 'var(--bg-surface)' : 'var(--accent-secondary-ink)',
-                    borderColor: 'var(--border-ink)',
+                    backgroundColor: isUser ? 'var(--accent-lime)' : 'var(--bg-surface-2)',
+                    color: isUser ? '#070B13' : 'var(--accent-lime)',
+                    borderColor: isUser ? 'var(--accent-lime)' : 'var(--border-strong)',
                   }}
                   aria-hidden="true"
                 >
                   {isUser ? (
-                    <User className="h-4 w-4" strokeWidth={2} />
+                    <User className="h-4 w-4" strokeWidth={2.2} />
                   ) : (
                     <Bot className="h-4 w-4" strokeWidth={2} />
                   )}
                 </span>
 
                 <div
-                  className={`flex max-w-[88%] flex-col sm:max-w-[80%] ${
+                  className={`flex max-w-[88%] flex-col sm:max-w-[78%] ${
                     isUser ? 'items-end' : 'items-start'
                   }`}
                 >
                   <div
-                    className={`border-2 px-4 py-3 text-sm leading-relaxed ${
-                      isUser ? 'bubble-user' : 'bubble-bot'
+                    className={`px-4 py-3 text-sm leading-relaxed ${
+                      isUser ? 'bubble-user font-semibold' : 'bubble-bot border'
                     }`}
                     style={{
-                      backgroundColor: isUser ? 'var(--accent-primary)' : 'var(--bg-inset)',
-                      color: isUser ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
-                      borderColor: 'var(--border-ink)',
-                      boxShadow: 'var(--shadow-sm)',
+                      backgroundColor: isUser ? 'var(--accent-lime)' : 'var(--bg-surface-2)',
+                      color: isUser ? '#070B13' : 'var(--text-secondary)',
+                      borderColor: isUser ? 'transparent' : 'var(--border-subtle)',
                     }}
                   >
                     {isUser ? (
@@ -625,7 +655,6 @@ export function AskMyBot({
                     )}
                   </div>
 
-                  {/* Show sources & copy ONLY on real replies (not the welcome greeting) */}
                   {!isUser && !isWelcome && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {msg.sources?.slice(0, 3).map((src) => {
@@ -637,16 +666,14 @@ export function AskMyBot({
                             onClick={() =>
                               setSelectedSource((prev) => (prev?.id === src.id ? null : src))
                             }
-                            className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs transition-colors"
+                            className="studio-focus inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors"
                             style={{
                               backgroundColor: isSelected
-                                ? 'var(--accent-secondary)'
-                                : 'var(--bg-surface)',
-                              color: isSelected
-                                ? 'var(--accent-secondary-ink)'
-                                : 'var(--text-secondary)',
+                                ? 'rgba(124, 255, 107, 0.14)'
+                                : 'rgba(255, 255, 255, 0.04)',
+                              color: isSelected ? 'var(--accent-lime)' : 'var(--text-muted)',
                               borderColor: isSelected
-                                ? 'var(--border-ink)'
+                                ? 'var(--border-lime)'
                                 : 'var(--border-subtle)',
                             }}
                           >
@@ -660,17 +687,17 @@ export function AskMyBot({
                         type="button"
                         onClick={() => void handleCopy(msg.id, msg.content)}
                         aria-label="Copy response text"
-                        className="brutal-focus inline-flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs"
+                        className="studio-focus inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors hover:text-white"
                         style={{
-                          backgroundColor: 'var(--bg-surface)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.04)',
                           borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-secondary)',
+                          color: 'var(--text-muted)',
                         }}
                       >
                         {copiedId === msg.id ? (
                           <>
-                            <Check className="h-3 w-3" strokeWidth={2.2} />
-                            <span>Copied</span>
+                            <Check className="h-3 w-3" strokeWidth={2.2} style={{ color: 'var(--accent-lime)' }} />
+                            <span style={{ color: 'var(--accent-lime)' }}>Copied</span>
                           </>
                         ) : (
                           <>
@@ -689,86 +716,63 @@ export function AskMyBot({
           {isLoading && (
             <div className="msg-enter flex gap-3" role="status" aria-label="AskMyBot is thinking">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
                 style={{
-                  backgroundColor: 'var(--accent-secondary)',
-                  color: 'var(--accent-secondary-ink)',
-                  borderColor: 'var(--border-ink)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  color: 'var(--accent-lime)',
+                  borderColor: 'var(--border-lime)',
                 }}
                 aria-hidden="true"
               >
-                <RiveSlot
-                  src="/rive/askmybot-avatar.riv"
-                  artboard="BotAvatar"
-                  stateMachine="BotState"
-                  inputName="mode"
-                  inputValue={1}
-                  width={18}
-                  height={18}
-                  fallback={<Bot className="h-4 w-4" strokeWidth={2} />}
-                />
+                <Bot className="h-4 w-4" strokeWidth={2} />
               </span>
               <div
-                className="bubble-bot inline-flex items-center gap-3 border-2 px-4 py-3"
+                className="bubble-bot inline-flex items-center gap-3 border px-4 py-3"
                 style={{
-                  backgroundColor: 'var(--bg-inset)',
-                  borderColor: 'var(--border-ink)',
+                  backgroundColor: 'var(--bg-surface-2)',
+                  borderColor: 'var(--border-subtle)',
                 }}
               >
-                <RiveSlot
-                  src="/rive/typing-indicator.riv"
-                  artboard="TypingDots"
-                  stateMachine="TypingState"
-                  inputName="isTyping"
-                  inputValue={true}
-                  width={36}
-                  height={18}
-                  fallback={<TypingDots />}
-                />
+                <TypingDots />
               </div>
             </div>
           )}
         </div>
 
-        {/* Source Preview Drawer (only when user clicks a citation pill) */}
+        {/* Source Preview Drawer */}
         {selectedSource && (
           <div
-            className="flex items-start justify-between gap-3 border-t-2 px-4 py-2.5 sm:px-5"
+            className="flex items-start justify-between gap-3 border-t px-4 py-3 sm:px-6"
             style={{
-              backgroundColor: 'var(--accent-secondary)',
-              color: 'var(--accent-secondary-ink)',
-              borderColor: 'var(--border-ink)',
+              backgroundColor: 'rgba(124, 255, 107, 0.08)',
+              borderColor: 'var(--border-lime)',
             }}
           >
             <div className="min-w-0">
-              <div className="font-mono text-xs font-bold">
+              <div className="font-mono text-xs font-bold" style={{ color: 'var(--accent-lime)' }}>
                 {selectedSource.label} · {Math.round(selectedSource.score * 100)}%
               </div>
-              <p className="mt-0.5 text-[13px] leading-snug">{selectedSource.snippet}</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-white/90">
+                {selectedSource.snippet}
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setSelectedSource(null)}
-              aria-label="Close source preview"
-              className="brutal-focus shrink-0 cursor-pointer rounded-[4px] border-2 px-2 py-0.5 font-mono text-xs font-semibold"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                borderColor: 'var(--border-ink)',
-              }}
+              className="studio-chip studio-focus shrink-0 cursor-pointer"
             >
               Close
             </button>
           </div>
         )}
 
-        {/* Single crisp row of 5 quick prompts */}
+        {/* Quick Prompt Pills */}
         <div
           data-suggestion-row
-          className="border-t px-4 py-2.5 sm:px-5"
+          className="border-t px-4 py-3 sm:px-6"
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-divider)',
+            backgroundColor: '#131823',
+            borderColor: 'var(--border-subtle)',
           }}
         >
           <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -779,7 +783,7 @@ export function AskMyBot({
                 type="button"
                 disabled={isLoading}
                 onClick={() => void submitPrompt(item.prompt)}
-                className="brutal-chip brutal-chip-interactive brutal-focus shrink-0"
+                className="studio-chip studio-chip-interactive studio-focus shrink-0"
               >
                 <span className="font-semibold">{item.label}</span>
                 <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -788,13 +792,13 @@ export function AskMyBot({
           </div>
         </div>
 
-        {/* Clean Composer */}
+        {/* Composer */}
         <form
           onSubmit={handleSubmit}
-          className="border-t-2 p-4 sm:px-5 sm:py-4"
+          className="border-t p-4 sm:px-6 sm:py-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-ink)',
+            borderColor: 'var(--border-subtle)',
           }}
         >
           <div className="flex items-stretch gap-2.5">
@@ -809,13 +813,8 @@ export function AskMyBot({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask me anything…"
-                className="brutal-focus block h-12 w-full resize-none overflow-hidden whitespace-nowrap rounded-full border-2 px-5 py-2.5 text-[13px] leading-6 placeholder:opacity-80 sm:text-sm"
-                style={{
-                  backgroundColor: 'var(--bg-inset)',
-                  borderColor: 'var(--border-ink)',
-                  color: 'var(--text-primary)',
-                }}
+                placeholder="Ask about Kairos, OrderUp, internship experience, or tech stack..."
+                className="studio-input block h-12 w-full resize-none overflow-hidden whitespace-nowrap rounded-full px-5 py-3 text-sm leading-6"
               />
             </div>
 
@@ -823,78 +822,74 @@ export function AskMyBot({
               <button
                 type="button"
                 onClick={handleStop}
-                className="brutal-btn brutal-btn-neutral brutal-focus h-12 shrink-0 px-5"
+                className="pill-btn pill-btn-dark studio-focus h-12 shrink-0 px-5"
                 aria-label="Stop response generation"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span>Stop</span>
               </button>
             ) : (
-              <button
+              <MagneticButton
                 type="submit"
                 disabled={!canSend}
-                className={`brutal-btn brutal-focus h-12 shrink-0 px-5 ${
-                  canSend ? 'brutal-btn-primary' : 'brutal-btn-neutral'
+                className={`pill-btn studio-focus h-12 shrink-0 px-5 ${
+                  canSend ? 'pill-btn-lime' : 'pill-btn-dark'
                 }`}
-                style={
-                  !canSend
-                    ? {
-                        backgroundColor: 'var(--bg-inset)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-muted)',
-                      }
-                    : undefined
-                }
               >
                 <span>Send</span>
                 <Send className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-              </button>
+              </MagneticButton>
             )}
           </div>
 
           <div
-            className="mt-2 flex items-center justify-between gap-2 font-mono text-xs"
+            className="mt-2.5 flex items-center justify-between gap-2 font-mono text-xs"
             style={{ color: 'var(--text-muted)' }}
           >
-            <span>Enter to send</span>
+            <span>Press Enter to send</span>
             <button
               type="button"
               onClick={() => setShowDetails((v) => !v)}
-              className="brutal-focus cursor-pointer rounded-sm underline underline-offset-4 hover:opacity-85"
-              style={{ color: 'var(--text-muted)' }}
+              className="studio-focus cursor-pointer rounded-sm underline underline-offset-4 transition-colors hover:text-white"
               aria-expanded={showDetails}
             >
-              {showDetails ? 'Hide tech details' : 'How it works'}
+              {showDetails ? 'Hide pipeline' : 'How it works'}
             </button>
           </div>
         </form>
 
-        {/* Quiet, optional Pipeline + API Spec drawer (hidden by default) */}
+        {/* Optional Pipeline Spec Drawer */}
         {showDetails && (
           <div
-            className="border-t-2 px-4 py-4 sm:px-5"
+            className="border-t px-4 py-4 sm:px-6"
             style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-ink)',
+              backgroundColor: 'var(--bg-deep)',
+              borderColor: 'var(--border-subtle)',
             }}
           >
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {pipeline.map((step, idx) => {
                 const isLit = isLoading && activeStage === idx;
                 return (
                   <div
                     key={step.id}
-                    className="rounded-[5px] border-2 px-3 py-2"
+                    className="rounded-xl border px-3.5 py-2.5"
                     style={{
-                      backgroundColor: isLit ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                      color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-primary)',
-                      borderColor: 'var(--border-ink)',
+                      backgroundColor: isLit
+                        ? 'rgba(124, 255, 107, 0.14)'
+                        : 'var(--bg-surface)',
+                      borderColor: isLit ? 'var(--accent-lime)' : 'var(--border-subtle)',
                     }}
                   >
-                    <div className="font-mono text-xs font-semibold">0{idx + 1} · {step.label}</div>
                     <div
-                      className="mt-0.5 truncate font-mono text-xs"
-                      style={{ color: isLit ? 'var(--accent-primary-ink)' : 'var(--text-muted)' }}
+                      className="font-mono text-xs font-bold"
+                      style={{ color: isLit ? 'var(--accent-lime)' : '#F4F7F5' }}
+                    >
+                      0{idx + 1} · {step.label}
+                    </div>
+                    <div
+                      className="mt-0.5 truncate font-mono text-[11px]"
+                      style={{ color: 'var(--text-muted)' }}
                     >
                       {step.detail}
                     </div>
@@ -903,15 +898,18 @@ export function AskMyBot({
               })}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Endpoint: <code>{API_CONTRACT_EXAMPLE.endpoint}</code>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+              <span style={{ color: 'var(--text-muted)' }}>
+                Endpoint:{' '}
+                <code style={{ color: 'var(--accent-lime)' }}>
+                  {API_CONTRACT_EXAMPLE.endpoint}
+                </code>
               </span>
               <button
                 type="button"
                 onClick={() => onOpenResume('fullstack')}
-                className="brutal-focus cursor-pointer font-mono text-xs font-semibold underline underline-offset-2"
-                style={{ color: 'var(--text-primary)' }}
+                className="studio-focus cursor-pointer font-semibold underline underline-offset-4 hover:opacity-85"
+                style={{ color: 'var(--accent-lime)' }}
               >
                 View source resumes
               </button>

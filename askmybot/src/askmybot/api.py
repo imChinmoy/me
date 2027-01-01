@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
+import smtplib
 import time
 from contextlib import asynccontextmanager
+from email.message import EmailMessage
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -39,6 +42,17 @@ class ChatResponse(BaseModel):
     latency_ms: int
     retrieval_backend: str
     model: str
+
+
+class ContactRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=200)
+    message: str = Field(min_length=1, max_length=5000)
+
+
+class ContactResponse(BaseModel):
+    ok: bool
+    detail: str
 
 
 retriever: HybridRetriever | None = None
@@ -115,3 +129,38 @@ def chat(payload: ChatRequest) -> ChatResponse:
         retrieval_backend=backend,
         model=model_used,
     )
+
+
+@app.post("/api/contact", response_model=ContactResponse)
+def contact(payload: ContactRequest) -> ContactResponse:
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "465"))
+    to_email = os.getenv("CONTACT_TO_EMAIL", "builtby.chinmoy@gmail.com").strip()
+
+    if not smtp_user or not smtp_pass:
+        raise HTTPException(
+            status_code=503,
+            detail="SMTP is not configured on the backend yet. Set SMTP_USER and SMTP_PASS env vars.",
+        )
+
+    msg = EmailMessage()
+    msg["Subject"] = f"Portfolio message from {payload.name.strip()}"
+    msg["From"] = smtp_user
+    msg["To"] = to_email
+    msg["Reply-To"] = payload.email.strip()
+    msg.set_content(
+        f"Name: {payload.name.strip()}\n"
+        f"Email: {payload.email.strip()}\n\n"
+        f"{payload.message.strip()}\n"
+    )
+
+    try:
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10) as server:
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to send email: {exc}") from exc
+
+    return ContactResponse(ok=True, detail=f"Message delivered directly to {to_email}.")

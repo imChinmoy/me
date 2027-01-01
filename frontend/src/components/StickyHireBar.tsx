@@ -12,7 +12,9 @@ export function StickyHireBar({ onOpenResume }: StickyHireBarProps) {
 
   useEffect(() => {
     const onScroll = () => {
-      setVisible(window.scrollY > 360);
+      const nearBottom =
+        window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 480;
+      setVisible(window.scrollY > 680 && !nearBottom);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -23,27 +25,25 @@ export function StickyHireBar({ onOpenResume }: StickyHireBarProps) {
 
   return (
     <div
-      className="slide-up-bar fixed bottom-5 left-1/2 z-40 hidden w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 lg:block"
+      className="msg-enter fixed bottom-5 left-1/2 z-40 hidden w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 lg:block"
       role="region"
       aria-label="Quick contact bar"
     >
       <div
-        className="brutal-card flex flex-wrap items-center justify-between gap-3 rounded-full px-5 py-3"
+        className="flex items-center justify-between gap-3 rounded-full border px-5 py-2.5 backdrop-blur-xl"
         style={{
-          backgroundColor: 'var(--bg-surface)',
-          boxShadow: 'var(--shadow-lg)',
+          backgroundColor: 'rgba(17, 22, 34, 0.9)',
+          borderColor: 'var(--border-strong)',
+          boxShadow: '0 24px 50px -16px rgba(0, 0, 0, 0.85)',
         }}
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full border"
-            style={{
-              backgroundColor: 'var(--status-dot)',
-              borderColor: 'var(--border-ink)',
-            }}
+            className="status-pulse h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: 'var(--accent-lime)' }}
             aria-hidden="true"
           />
-          <span className="truncate text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+          <span className="truncate text-[13px] font-semibold text-white">
             Open to SWE, Backend &amp; Mobile roles
           </span>
         </div>
@@ -52,15 +52,15 @@ export function StickyHireBar({ onOpenResume }: StickyHireBarProps) {
           <button
             type="button"
             onClick={() => onOpenResume('fullstack')}
-            className="brutal-btn brutal-btn-neutral brutal-focus hidden px-3 py-2 text-xs sm:inline-flex"
+            className="pill-btn pill-btn-dark studio-focus px-3.5 py-2 text-xs"
           >
             <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-            <span>Resumes</span>
+            <span>CV</span>
           </button>
 
           <a
             href={`mailto:${PROFILE.email}?subject=Opportunity%20for%20Chinmoy%20Senapoti`}
-            className="brutal-btn brutal-btn-primary brutal-focus px-3.5 py-2 text-xs"
+            className="pill-btn pill-btn-lime studio-focus px-4 py-2 text-xs"
           >
             <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
             <span>Hire me</span>
@@ -70,12 +70,7 @@ export function StickyHireBar({ onOpenResume }: StickyHireBarProps) {
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss quick contact bar"
-            className="brutal-focus inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border-[1.5px]"
-            style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
+            className="pill-btn pill-btn-dark studio-focus h-8 w-8 p-0"
           >
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>

@@ -1,9 +1,9 @@
 export type SiteTheme = 'light' | 'dark' | 'blue';
 
 export const THEME_COLOR: Record<SiteTheme, string> = {
-  light: '#f4efe2',
-  dark: '#0e1116',
-  blue: '#061428',
+  light: '#0A0D14',
+  dark: '#0A0D14',
+  blue: '#0A0D14',
 };
 
 const FAVICON_PATH: Record<SiteTheme, string> = {

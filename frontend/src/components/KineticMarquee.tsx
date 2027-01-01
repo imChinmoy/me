@@ -13,25 +13,30 @@ export function KineticMarquee() {
 
   return (
     <div
-      className="marquee-wrap -mx-1 overflow-hidden rounded-full border-2 py-2.5"
+      className="marquee-wrap relative overflow-hidden border-y py-3"
       style={{
-        backgroundColor: 'var(--accent-primary)',
-        borderColor: 'var(--border-ink)',
-        color: 'var(--accent-primary-ink)',
-        boxShadow: 'var(--shadow-sm)',
-        transform: 'rotate(-0.6deg)',
+        backgroundColor: 'rgba(17, 22, 34, 0.85)',
+        borderColor: 'var(--border-subtle)',
       }}
       aria-hidden="true"
     >
-      <div className="marquee-track items-center gap-6 pr-6 font-mono text-xs font-bold uppercase tracking-wide">
+      <div className="marquee-track items-center gap-8 pr-8 font-mono text-xs font-semibold uppercase tracking-[0.12em]">
         {repeated.map((label, idx) => (
-          <span key={`${label}-${idx}`} className="inline-flex shrink-0 items-center gap-6 whitespace-nowrap">
+          <span
+            key={`${label}-${idx}`}
+            className="inline-flex shrink-0 items-center gap-8 whitespace-nowrap"
+            style={{ color: idx % 2 === 0 ? 'var(--text-primary)' : 'var(--accent-lime)' }}
+          >
             <span>{label}</span>
             <span
-              className="h-2 w-2 rounded-full border-[1.5px]"
+              className="h-1.5 w-1.5 rounded-full"
               style={{
-                backgroundColor: 'var(--accent-secondary)',
-                borderColor: 'var(--border-ink)',
+                backgroundColor:
+                  idx % 3 === 0
+                    ? 'var(--accent-lime)'
+                    : idx % 3 === 1
+                      ? 'var(--accent-purple-light)'
+                      : 'var(--accent-cyan)',
               }}
             />
           </span>

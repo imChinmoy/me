@@ -1,181 +1,204 @@
-import { FileText, GitBranch, MessageSquare, Moon, Sun, Terminal } from 'lucide-react';
-import { useEffect, useRef } from 'react';
-import { PROFILE, type ResumeDocument } from '../data/profile';
-import { magneticHover, pressHover, gsap, useGSAP } from '../lib/motion';
+import {
+  Activity,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Compass,
+  Copy,
+  FileText,
+  FolderKanban,
+  Mail,
+  MessageSquare,
+} from 'lucide-react';
+import { useState } from 'react';
+import { PROFILE, RESUMES, type ResumeDocument } from '../data/profile';
+import {
+  GlideTabs,
+  LiquidIconButton,
+  MagneticButton,
+  OriginAwareMenu,
+} from './ui/TactileUI';
 
 export type ThemeMode = 'light' | 'dark' | 'blue';
+export type PortalView = 'overview' | 'projects' | 'askmybot' | 'activity' | 'contact';
 
-interface TopBarProps {
-  theme: ThemeMode;
-  onSelectTheme: (theme: ThemeMode, originEl?: HTMLElement | null) => void;
-  onOpenResume: (id: ResumeDocument['id']) => void;
-  onJumpToBot: () => void;
-}
-
-const THEME_OPTIONS: Array<{ id: ThemeMode; label: string; swatch: string }> = [
-  { id: 'light', label: 'Cream theme', swatch: '#f4efe2' },
-  { id: 'dark', label: 'Dark theme', swatch: '#0e1116' },
-  { id: 'blue', label: 'Blue theme', swatch: '#0c203d' },
+export const PORTAL_TABS: Array<{
+  id: PortalView;
+  label: string;
+  shortLabel: string;
+  icon: typeof Compass;
+}> = [
+  { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Compass },
+  { id: 'projects', label: 'Projects', shortLabel: 'Work', icon: FolderKanban },
+  { id: 'askmybot', label: 'AskMyBot', shortLabel: 'Bot', icon: MessageSquare },
+  { id: 'activity', label: 'Activity', shortLabel: 'Stats', icon: Activity },
+  { id: 'contact', label: 'Contact', shortLabel: 'Hire', icon: Mail },
 ];
 
-export function TopBar({
-  theme,
-  onSelectTheme,
-  onOpenResume,
-  onJumpToBot,
-}: TopBarProps) {
-  const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const botBtnRef = useRef<HTMLButtonElement | null>(null);
-  const progressRef = useRef<HTMLSpanElement | null>(null);
+interface TopBarProps {
+  activeView: PortalView;
+  onSelectView: (view: PortalView) => void;
+  onOpenResume: (id: ResumeDocument['id']) => void;
+}
 
-  useEffect(() => {
-    const cleanups = [
-      pressHover(resumeBtnRef.current),
-      magneticHover(resumeBtnRef.current, 0.12),
-      pressHover(botBtnRef.current),
-    ];
-    return () => cleanups.forEach((fn) => fn());
-  }, []);
-
-  useGSAP(() => {
-    if (!progressRef.current) return;
-    gsap.to(progressRef.current, {
-      scaleX: 1,
-      ease: 'none',
-      scrollTrigger: {
-        start: 0,
-        end: 'max',
-        scrub: 0.25,
-      },
-    });
+export function TopBar({ activeView, onSelectView, onOpenResume }: TopBarProps) {
+  const [liked, setLiked] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('portfolio-liked') === '1';
+    } catch {
+      return false;
+    }
   });
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const toggleLike = () => {
+    setLiked((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('portfolio-liked', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleCopyEmail = async (close: () => void) => {
+    try {
+      await navigator.clipboard.writeText(PROFILE.email);
+      setCopiedEmail(true);
+      window.setTimeout(() => {
+        setCopiedEmail(false);
+        close();
+      }, 650);
+    } catch {
+      close();
+      window.location.href = `mailto:${PROFILE.email}`;
+    }
+  };
 
   return (
-    <header
-      data-intro="header"
-      className="sticky top-0 z-40 border-b-2 transition-colors"
-      style={{
-        backgroundColor: 'var(--bg-header)',
-        borderColor: 'var(--border-ink)',
-      }}
-    >
-      {/* Dynamic scroll progress bar */}
-      <span
-        ref={progressRef}
-        aria-hidden="true"
-        className="pointer-events-none block h-[3px] w-full origin-left scale-x-0"
-        style={{ backgroundColor: 'var(--accent-primary)' }}
-      />
-      <div className="mx-auto flex h-15 max-w-[1320px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
-        {/* Repo-style brand breadcrumb */}
-        <a
-          href="#top"
-          onClick={(e) => {
-            e.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="brutal-focus flex min-w-0 items-center gap-2 whitespace-nowrap rounded-full sm:gap-2.5"
+    <header className="studio-nav sticky top-0 z-50">
+      <div className="mx-auto flex h-[62px] max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        {/* Left: Brand Wordmark + Live Level */}
+        <button
+          type="button"
+          onClick={() => onSelectView('overview')}
+          className="studio-focus flex shrink-0 cursor-pointer items-center gap-3 rounded-lg"
         >
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
-            style={{
-              backgroundColor: 'var(--accent-primary)',
-              borderColor: 'var(--border-ink)',
-              color: 'var(--accent-primary-ink)',
-            }}
-            aria-hidden="true"
-          >
-            <Terminal className="h-4 w-4" strokeWidth={2.2} />
-          </span>
-          <span className="truncate font-mono text-sm font-semibold tracking-tight">
-            <span className="hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-              {PROFILE.handle}
-            </span>
-            <span className="mx-1.5 hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-              /
-            </span>
-            <span style={{ color: 'var(--text-primary)' }}>portfolio</span>
+          <span className="font-marker text-[21px] tracking-tight text-white sm:text-[23px]">
+            CHINMOY<span style={{ color: 'var(--accent-lime)' }}>.</span>
           </span>
           <span
-            className="hidden items-center gap-1 rounded-full border-[1.5px] px-2.5 py-0.5 font-mono text-xs font-medium sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold xl:inline-flex"
             style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
+              borderColor: 'rgba(124, 255, 107, 0.3)',
+              backgroundColor: 'rgba(124, 255, 107, 0.08)',
+              color: 'var(--accent-lime)',
             }}
           >
-            <GitBranch className="h-3 w-3" strokeWidth={2} />
-            main
+            <span
+              className="status-pulse h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: 'var(--accent-lime)' }}
+              aria-hidden="true"
+            />
+            STUDIO · LVL 28
           </span>
-        </a>
+        </button>
 
-        {/* Controls: Primary / Secondary / Compact 3-theme pill switcher */}
-        <nav className="flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Primary actions">
-          <button
-            ref={resumeBtnRef}
-            type="button"
-            onClick={() => onOpenResume('fullstack')}
-            className="brutal-btn brutal-btn-primary brutal-focus px-3 py-2 sm:px-4"
-          >
-            <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-            <span className="hidden min-[380px]:inline">Resumes</span>
-          </button>
+        {/* Center: Gliding Tab Pill with Squash Behaviour */}
+        <div className="hidden lg:block">
+          <GlideTabs
+            items={PORTAL_TABS}
+            value={activeView}
+            onChange={onSelectView}
+            ariaLabel="Portal views"
+            role="navigation"
+          />
+        </div>
 
-          <button
-            ref={botBtnRef}
-            type="button"
-            onClick={onJumpToBot}
-            className="brutal-btn brutal-btn-secondary brutal-focus hidden px-4 py-2 sm:inline-flex"
-          >
-            <MessageSquare className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-            <span>AskMyBot</span>
-          </button>
+        {/* Right: Liquid Heart + Origin-Aware CV/Quick Menu + Magnetic Hire CTA */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <LiquidIconButton
+            kind="heart"
+            active={liked}
+            count={liked ? 43 : 42}
+            onToggle={toggleLike}
+            ariaLabel={liked ? 'Remove appreciation heart' : 'Send appreciation heart'}
+          />
 
-          {/* Multi-theme pill switcher: Cream / Dark / Blue */}
-          <div
-            className="inline-flex items-center gap-1 rounded-full border-2 p-1"
-            style={{
-              backgroundColor: 'var(--bg-inset)',
-              borderColor: 'var(--border-ink)',
-            }}
-            role="group"
-            aria-label="Color theme"
-          >
-            {THEME_OPTIONS.map((opt) => {
-              const active = theme === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={(e) => onSelectTheme(opt.id, e.currentTarget)}
-                  aria-label={opt.label}
-                  aria-pressed={active}
-                  title={opt.label}
-                  className="brutal-focus inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-[1.5px] transition-transform hover:scale-110 active:scale-95"
+          <OriginAwareMenu
+            align="right"
+            trigger={({ open, toggle }) => (
+              <MagneticButton
+                type="button"
+                onClick={toggle}
+                aria-expanded={open}
+                className="pill-btn pill-btn-dark studio-focus px-3.5 py-2 font-mono text-xs font-semibold"
+              >
+                <span>CV</span>
+                <ChevronDown
+                  className="h-3.5 w-3.5 transition-transform duration-200"
                   style={{
-                    backgroundColor: active ? 'var(--accent-primary)' : opt.swatch,
-                    borderColor: active ? 'var(--border-ink)' : 'var(--border-subtle)',
-                    color: active ? 'var(--accent-primary-ink)' : opt.id === 'light' ? '#141413' : '#f5efe0',
+                    color: 'var(--accent-lime)',
+                    transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
                   }}
+                />
+              </MagneticButton>
+            )}
+          >
+            {(close) => (
+              <div className="flex flex-col gap-1">
+                <p
+                  className="px-2.5 pb-1 pt-1 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--text-muted)' }}
                 >
-                  {opt.id === 'light' ? (
-                    <Sun className="h-3 w-3" strokeWidth={2.4} />
-                  ) : opt.id === 'dark' ? (
-                    <Moon className="h-3 w-3" strokeWidth={2.4} />
-                  ) : (
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{
-                        backgroundColor: active ? '#061428' : '#38bdf8',
-                      }}
-                      aria-hidden="true"
-                    />
-                  )}
+                  Quick Actions
+                </p>
+                {RESUMES.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      close();
+                      onOpenResume(doc.id);
+                    }}
+                    className="studio-focus flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-white transition-colors hover:bg-white/8"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <FileText className="h-3.5 w-3.5" style={{ color: 'var(--accent-lime)' }} />
+                      <span>{doc.shortLabel}</span>
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
+                  </button>
+                ))}
+                <div className="my-1 border-t" style={{ borderColor: 'var(--border-subtle)' }} />
+                <button
+                  type="button"
+                  onClick={() => void handleCopyEmail(close)}
+                  className="studio-focus flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-white transition-colors hover:bg-white/8"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {copiedEmail ? (
+                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--accent-lime)' }} />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" style={{ color: 'var(--accent-cyan)' }} />
+                    )}
+                    <span>{copiedEmail ? 'Email copied' : 'Copy email'}</span>
+                  </span>
                 </button>
-              );
-            })}
-          </div>
-        </nav>
+              </div>
+            )}
+          </OriginAwareMenu>
+
+          <MagneticButton
+            type="button"
+            onClick={() => onSelectView('contact')}
+            className="pill-btn pill-btn-lime studio-focus hidden px-4 py-2 text-xs font-bold sm:inline-flex"
+          >
+            Hire me
+          </MagneticButton>
+        </div>
       </div>
     </header>
   );

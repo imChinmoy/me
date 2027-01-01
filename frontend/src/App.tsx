@@ -1,208 +1,165 @@
 import { useEffect, useRef, useState } from 'react';
-import { AskMyBot } from './components/AskMyBot';
-import { ContributionGrid } from './components/ContributionGrid';
-import { KineticMarquee } from './components/KineticMarquee';
+import { DEFAULT_PIPELINE, type SharedChatState } from './components/AskMyBot';
+import { BotCompanion } from './components/BotCompanion';
 import { MobileBottomDock } from './components/MobileBottomDock';
-import { MobileHeroStrip } from './components/MobileHeroStrip';
-import { OverviewSections } from './components/OverviewSections';
-import { ProfileSidebar } from './components/ProfileSidebar';
+import {
+  ActivityView,
+  BotView,
+  ContactView,
+  OverviewView,
+  ProjectsView,
+} from './components/PortalViews';
+import { ProjectDossierModal } from './components/ProjectDossierModal';
 import { ResumeModal } from './components/ResumeModal';
-import { StickyHireBar } from './components/StickyHireBar';
-import { TopBar, type ThemeMode } from './components/TopBar';
-import { PROFILE, type ResumeDocument } from './data/profile';
+import { TopBar, type PortalView } from './components/TopBar';
+import { PROFILE, type ProjectRecord, type ResumeDocument } from './data/profile';
+import { applyThemeMetaAndFavicon } from './lib/themeFavicon';
 import {
-  DURATION,
-  EASE,
-  gsap,
-  hasSeenIntro,
-  markIntroSeen,
-  prefersReducedMotion,
-  useGSAP,
-} from './lib/motion';
-import {
-  applyThemeMetaAndFavicon,
-  transitionThemeWithCircle,
-} from './lib/themeFavicon';
+  type ChatMessageRecord,
+  type PipelineStep,
+  type SourceCitation,
+  getInitialBotMessage,
+} from './services/chatApi';
 
-function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
-  const saved = window.localStorage.getItem('portfolio-theme');
-  if (saved === 'light' || saved === 'dark' || saved === 'blue') return saved;
-  return 'light';
+const VALID_VIEWS: PortalView[] = ['overview', 'projects', 'askmybot', 'activity', 'contact'];
+
+function getInitialView(): PortalView {
+  if (typeof window === 'undefined') return 'overview';
+  const hash = window.location.hash.replace('#', '').toLowerCase() as PortalView;
+  return VALID_VIEWS.includes(hash) ? hash : 'overview';
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [activeView, setActiveView] = useState<PortalView>(getInitialView);
   const [activeResumeId, setActiveResumeId] = useState<ResumeDocument['id'] | null>(null);
+  const [inspectedProject, setInspectedProject] = useState<ProjectRecord | null>(null);
   const [queuedPrompt, setQueuedPrompt] = useState<{ id: number; text: string } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync theme attribute, localStorage, dynamic favicon, and theme-color meta
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    applyThemeMetaAndFavicon(theme);
-    try {
-      window.localStorage.setItem('portfolio-theme', theme);
-    } catch {
-      // Ignore storage errors
-    }
-  }, [theme]);
+  // Short-term in-memory conversation state: survives tab switches, resets cleanly on page refresh
+  const [messages, setMessages] = useState<ChatMessageRecord[]>(() => [getInitialBotMessage()]);
+  const [pipeline, setPipeline] = useState<PipelineStep[]>(DEFAULT_PIPELINE);
+  const [lastMode, setLastMode] = useState<'demo-rag' | 'live-fastapi'>('demo-rag');
+  const [selectedSource, setSelectedSource] = useState<SourceCitation | null>(null);
 
-  // Listen to OS prefers-color-scheme changes when no explicit manual preference is stored
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      try {
-        if (!window.localStorage.getItem('portfolio-theme-manual')) {
-          setTheme(e.matches ? 'dark' : 'light');
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    };
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
-  }, []);
-
-  // One-time load intro timeline (<1.4s), skipped on repeat visits within the same session
-  useGSAP(
-    () => {
-      if (hasSeenIntro()) return;
-      const reduced = prefersReducedMotion();
-      markIntroSeen();
-
-      const tl = gsap.timeline({
-        defaults: { ease: EASE.out },
-      });
-
-      if (reduced) {
-        tl.from('[data-intro]', {
-          opacity: 0,
-          duration: DURATION.fast,
-          stagger: 0.04,
-          clearProps: 'opacity',
-        });
-        return;
-      }
-
-      tl.from('[data-intro="header"]', {
-        y: -18,
-        opacity: 0,
-        duration: 0.36,
-        clearProps: 'transform,opacity',
-      })
-        .from(
-          '[data-intro="sidebar"]',
-          {
-            y: 26,
-            opacity: 0,
-            duration: 0.48,
-            clearProps: 'transform,opacity',
-          },
-          '-=0.22'
-        )
-        .from(
-          '[data-intro="heading-line"]',
-          {
-            yPercent: 100,
-            opacity: 0,
-            duration: 0.42,
-            stagger: 0.07,
-            clearProps: 'transform,opacity',
-          },
-          '-=0.34'
-        );
-    },
-    { scope: rootRef }
-  );
-
-  const selectTheme = (next: ThemeMode, originEl?: HTMLElement | null) => {
-    if (next === theme) return;
-    try {
-      window.localStorage.setItem('portfolio-theme-manual', '1');
-    } catch {
-      // Ignore storage errors
-    }
-    transitionThemeWithCircle(originEl ?? null, () => {
-      setTheme(next);
-    });
+  const chatState: SharedChatState = {
+    messages,
+    setMessages,
+    pipeline,
+    setPipeline,
+    lastMode,
+    setLastMode,
+    selectedSource,
+    setSelectedSource,
   };
 
-  const jumpToBot = () => {
-    const el = document.getElementById('askmybot');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  useEffect(() => {
+    document.documentElement.classList.add('dark');
+    applyThemeMetaAndFavicon('dark');
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setActiveView(getInitialView());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const selectView = (view: PortalView) => {
+    setActiveView(view);
+    if (window.location.hash !== `#${view}`) {
+      window.history.pushState(null, '', `#${view}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openBotWithOptionalPrompt = (promptText?: string) => {
+    if (promptText) {
+      setQueuedPrompt({ id: Date.now(), text: promptText });
+    }
+    if (activeView !== 'askmybot') {
+      selectView('askmybot');
     }
     window.setTimeout(() => {
       composerRef.current?.focus({ preventScroll: true });
-    }, 280);
-  };
-
-  const askAbout = (promptText: string) => {
-    setQueuedPrompt({ id: Date.now(), text: promptText });
-    jumpToBot();
+    }, 220);
   };
 
   return (
-    <div ref={rootRef} id="top" className="flex min-h-screen flex-col">
+    <div id="top" className="studio-grid-bg flex min-h-screen flex-col">
       <TopBar
-        theme={theme}
-        onSelectTheme={selectTheme}
+        activeView={activeView}
+        onSelectView={selectView}
         onOpenResume={setActiveResumeId}
-        onJumpToBot={jumpToBot}
       />
 
-      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[304px_minmax(0,1fr)] lg:gap-8">
-          {/* Desktop sticky sculpted Profile Rail (hidden on mobile where MobileHeroStrip renders) */}
-          <ProfileSidebar theme={theme} onOpenResume={setActiveResumeId} />
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12">
+        {activeView === 'overview' && (
+          <OverviewView
+            onOpenResume={setActiveResumeId}
+            onSelectView={selectView}
+            onInspectProject={setInspectedProject}
+            onAskAbout={openBotWithOptionalPrompt}
+          />
+        )}
 
-          {/* Main Column: AskMyBot SPOTLIGHT FIRST (both desktop & mobile!) */}
-          <div className="flex min-w-0 flex-col gap-6 sm:gap-7">
-            <MobileHeroStrip theme={theme} onOpenResume={setActiveResumeId} />
+        {activeView === 'projects' && (
+          <ProjectsView
+            onInspectProject={setInspectedProject}
+            onAskAbout={(prompt) => openBotWithOptionalPrompt(prompt)}
+          />
+        )}
 
-            <AskMyBot
-              queuedPrompt={queuedPrompt}
-              onQueuedPromptHandled={() => setQueuedPrompt(null)}
-              composerRef={composerRef}
-              onOpenResume={setActiveResumeId}
-            />
+        {activeView === 'askmybot' && (
+          <BotView
+            chatState={chatState}
+            queuedPrompt={queuedPrompt}
+            onQueuedPromptHandled={() => setQueuedPrompt(null)}
+            composerRef={composerRef}
+            onOpenResume={setActiveResumeId}
+            onTriggerPrompt={(prompt) => openBotWithOptionalPrompt(prompt)}
+          />
+        )}
 
-            <KineticMarquee />
+        {activeView === 'activity' && (
+          <ActivityView onAskAbout={(prompt) => openBotWithOptionalPrompt(prompt)} />
+        )}
 
-            <OverviewSections onAskAbout={askAbout} />
-
-            <ContributionGrid />
-          </div>
-        </div>
+        {activeView === 'contact' && <ContactView onOpenResume={setActiveResumeId} />}
       </main>
 
       <footer
-        className="mt-12 border-t-2 pb-28 lg:pb-24"
+        className="hidden border-t lg:block"
         style={{
-          backgroundColor: 'var(--bg-header)',
-          borderColor: 'var(--border-ink)',
+          backgroundColor: 'var(--bg-deep)',
+          borderColor: 'var(--border-subtle)',
         }}
       >
         <div
-          className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-5 font-mono text-xs sm:px-6 lg:px-8"
+          className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-8 py-4 font-mono text-xs"
           style={{ color: 'var(--text-muted)' }}
         >
           <span>
-            {PROFILE.name} · @{PROFILE.handle}
+            © 2027 {PROFILE.name} · @{PROFILE.handle} · {PROFILE.role}
           </span>
           <span>
-            GitHub heatmap synced daily via Actions · FastAPI RAG backend in{' '}
-            <code className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-              askmybot/
-            </code>
+            GitHub &amp; LeetCode heatmaps · FastAPI RAG backend in{' '}
+            <code style={{ color: 'var(--accent-lime)' }}>askmybot/</code>
           </span>
         </div>
       </footer>
 
-      <StickyHireBar onOpenResume={setActiveResumeId} />
-      <MobileBottomDock onOpenResume={setActiveResumeId} onJumpToBot={jumpToBot} />
+      {/* Mini alive floating companion on secondary tabs so AskMyBot is always one tap away */}
+      {activeView !== 'overview' && activeView !== 'askmybot' && (
+        <BotCompanion variant="mini" onOpenBot={(prompt) => openBotWithOptionalPrompt(prompt)} />
+      )}
+
+      <MobileBottomDock activeView={activeView} onSelectView={selectView} />
+
+      <ProjectDossierModal
+        project={inspectedProject}
+        onClose={() => setInspectedProject(null)}
+        onAskAbout={(prompt) => openBotWithOptionalPrompt(prompt)}
+      />
 
       <ResumeModal
         activeResumeId={activeResumeId}
