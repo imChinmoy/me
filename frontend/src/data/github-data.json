@@ -1,11 +1,11 @@
 {
   "username": "imChinmoy",
-  "syncedAt": "2026-12-31T13:58:50.161Z",
+  "syncedAt": "2027-01-01T14:38:02.351Z",
   "profileUrl": "https://github.com/imChinmoy",
   "publicRepos": 31,
   "followers": 4,
-  "totalLastYear": 269,
-  "currentStreak": 0,
+  "totalLastYear": 271,
+  "currentStreak": 1,
   "longestStreak": 7,
   "languages": [
     {
@@ -40,6 +40,11 @@
     }
   ],
   "repoLinks": {
+    "apidash": {
+      "url": "https://github.com/imChinmoy/apidash",
+      "stars": 0,
+      "forks": 0
+    },
     "imchinmoy": {
       "url": "https://github.com/imChinmoy/imChinmoy",
       "stars": 0,
@@ -57,11 +62,6 @@
     },
     "kamish": {
       "url": "https://github.com/imChinmoy/Kamish",
-      "stars": 0,
-      "forks": 0
-    },
-    "apidash": {
-      "url": "https://github.com/imChinmoy/apidash",
       "stars": 0,
       "forks": 0
     },
@@ -2041,6 +2041,11 @@
       "date": "2026-12-31",
       "count": 0,
       "level": 0
+    },
+    {
+      "date": "2027-01-01",
+      "count": 2,
+      "level": 1
     }
   ]
 }
